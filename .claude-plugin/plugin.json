@@ -1,0 +1,16 @@
+{
+  "name": "veripilot",
+  "description": "VeriPilot — 面向 HarmonyOS/ArkTS 的 Claude Code agent 工作流框架。只发布 agents、commands、skills、状态机、契约校验和证据协议；构建工具链由外部 adapter 提供。",
+  "version": "1.0.1",
+  "author": {
+    "name": "VeriPilot contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "harmonyos",
+    "arkts",
+    "workflow",
+    "kit-selection",
+    "claude-code"
+  ]
+}

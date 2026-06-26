@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.capability.v1.schema.json",
+  "title": "VeriPilot Capability Manifest",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "kind", "version", "commands"],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "const": "veripilot.capability.v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9.-]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1,
+      "examples": ["knowledge-router", "toolchain-adapter", "project-adapter", "runtime-adapter"]
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "discovery": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "env": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path_hint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "anyOf": [
+          { "required": ["env"] },
+          { "required": ["path"] },
+          { "required": ["path_hint"] }
+        ]
+      }
+    },
+    "commands": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["argv"],
+        "additionalProperties": true,
+        "properties": {
+          "argv": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "side_effects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "hap_artifact",
+                "signed_hap",
+                "build_log",
+                "verify_output",
+                "app_screenshot",
+                "test_results",
+                "stage_task_summary",
+                "human_confirmation",
+                "visual_deferral",
+                "review_notes"
+              ]
+            }
+          },
+          "input_schema": {
+            "type": "string"
+          },
+          "output_schema": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

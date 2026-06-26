@@ -1,0 +1,32 @@
+{
+  "name": "@veripilot/claude-code-plugin",
+  "version": "1.0.1",
+  "description": "VeriPilot core Claude Code plugin for HarmonyOS workflow orchestration.",
+  "license": "MIT",
+  "type": "commonjs",
+  "files": [
+    ".claude-plugin",
+    "adapters",
+    "agents",
+    "commands",
+    "hooks",
+    "lib",
+    "schemas",
+    "skills",
+    "templates",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "doctor": "node lib/veripilot-doctor.js",
+    "test": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/framework-test.ps1"
+  },
+  "keywords": [
+    "harmonyos",
+    "arkts",
+    "claude-code",
+    "workflow",
+    "veripilot"
+  ]
+}

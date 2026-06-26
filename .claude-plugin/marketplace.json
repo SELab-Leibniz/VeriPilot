@@ -1,0 +1,13 @@
+{
+  "name": "veripilot-local",
+  "owner": {
+    "name": "VeriPilot contributors"
+  },
+  "plugins": [
+    {
+      "name": "veripilot",
+      "source": "./",
+      "description": "HarmonyOS agent 工作流框架（IR/SR/Kit/PRD/Pilot trace）"
+    }
+  ]
+}

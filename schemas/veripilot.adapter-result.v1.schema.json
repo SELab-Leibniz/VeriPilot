@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.adapter-result.v1.schema.json",
+  "title": "VeriPilot Adapter Command Result",
+  "type": "object",
+  "required": ["schema_version", "status"],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "const": "veripilot.adapter_result.v1"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ok", "failed", "blocked", "partial"]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": true,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "path": { "type": "string" },
+          "version": { "type": "string" },
+          "api_version": { "type": ["string", "number"] },
+          "status": { "type": "string" },
+          "raw": { "type": "string" }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "path"],
+        "additionalProperties": true,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["hap_artifact", "signed_hap", "build_log", "verify_output", "app_screenshot", "test_results"]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "milestone": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "errors": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

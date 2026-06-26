@@ -1,0 +1,84 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="workflow" name="运行机制">
+    <mxGraphModel dx="1100" dy="700" grid="0" page="1" pageScale="1" pageWidth="1420" pageHeight="700" math="0" shadow="0">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="n2" value="你（人）
+· 提需求（一句话或需求文档）
+· 审 IR / PilotPlan，选择 milestone 粒度
+· 硬规则或 QA 返工时拍板
+· 看 qa-report 和证据收货
+--auto 可跳过确认，决策留痕" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FBEAD3;strokeColor=#C9913B;fontColor=#7A5414;fontSize=11;fontStyle=1;align=left;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="24" y="56" width="212" height="168" as="geometry"/></mxCell>
+<mxCell id="n3" value="Claude Code 主会话
+执行 /veripilot:ir /veripilot:dev /veripilot:pilot 命令模板
+· 解析参数，建 workspace 档案
+· 维护 IR/PilotPlan/relations/pilot-state
+· 按阶段调用 Task 工具启动子代理
+· 跑 readiness/flow/scope/QA 门禁
+· 汇总外部 adapter 证据和报告
+业务代码只在受控 build 阶段修改" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF3F8;strokeColor=#5B7A99;fontColor=#1F3A57;fontSize=11;fontStyle=1;align=left;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="262" y="56" width="268" height="168" as="geometry"/></mxCell>
+<mxCell id="n4" value="核心机制：一次 Task 工具调用 = 一个一次性的子代理上下文窗口
+进（每次调用只带这三样）
+① prompt：本次任务说明（干什么、相关文件路径、红线）——不携带聊天历史
+② 用 Skill 工具加载本阶段的SKILL.md（方法论文件）
+③ 用 Read 只读指定的那几篇 Kit 文档（不是 3600 篇全读）
+→ 子代理 harmony-app-builder （agents/ 下定义） 全新上下文窗口 干完这一件事即销毁
+出（只有两样离开） ④ 用 Write 把产物写成 workspace/ 下的文件 ⑤ 返回消息（结果摘要） 带回主会话" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FBFDFB;strokeColor=#5F8F63;fontColor=#2C5430;fontSize=10;fontStyle=1;align=left;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="604" y="46" width="792" height="188" as="geometry"/></mxCell>
+<mxCell id="n5" value="提需求" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#C9913B;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n2" target="n3"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n6" value="确认/拍板/报告" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#C9913B;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;dashed=1;" edge="1" parent="1" source="n3" target="n2"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n7" value="Task 调用 ×(6+N)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5B7A99;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n3" target="n4"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n8" value="返回消息" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5B7A99;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;dashed=1;" edge="1" parent="1" source="n4" target="n3"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n9" value="0 整理 IR
+SKILL: ir-generation
+领域基线补齐产品闭环
+IR.md + ir-state.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F8F2;strokeColor=#5F8F63;fontColor=#2C5430;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="24" y="284" width="217" height="96" as="geometry"/></mxCell>
+<mxCell id="n10" value="1 拆 SR/定计划
+SKILL: sr-decomposition
+选择 milestone 粒度
+PilotPlan + relations.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F8F2;strokeColor=#5F8F63;fontColor=#2C5430;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="254" y="284" width="217" height="96" as="geometry"/></mxCell>
+<mxCell id="n11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5B7A99;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n9" target="n10"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n12" value="2 选 Kit、查文档
+SKILL: kit-selection
+逐 SR 跑 VeriKit 召回
+拿不准按五条规则问你" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F8F2;strokeColor=#5F8F63;fontColor=#2C5430;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="484" y="284" width="217" height="96" as="geometry"/></mxCell>
+<mxCell id="n13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5B7A99;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n10" target="n12"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n14" value="3 写开发文档
+SKILL: prd-synthesis
+固化文件名/数据键/权限/验收
+contract-check 机械校验" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F8F2;strokeColor=#5F8F63;fontColor=#2C5430;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="714" y="284" width="217" height="96" as="geometry"/></mxCell>
+<mxCell id="n15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5B7A99;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n12" target="n14"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n16" value="4 按 milestone 写代码
+flow/scope 放行
+只实现当前 contains SR
+Kit dispatch + Skill trace" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F2E6;strokeColor=#5F8F63;fontColor=#2C5430;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="944" y="284" width="217" height="96" as="geometry"/></mxCell>
+<mxCell id="n17" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5B7A99;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n14" target="n16"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n18" value="5 QA/验收
+static-gate + pilot-qa
+证据类别齐全才 accepted
+visual-deferral 不冒充 runtime" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F8F2;strokeColor=#5F8F63;fontColor=#2C5430;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="1174" y="284" width="217" height="96" as="geometry"/></mxCell>
+<mxCell id="n19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5B7A99;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n16" target="n18"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n20" value="唯一记忆：workspace/&lt;需求&gt;/ —— ④ 子代理把产物写到这里，① 下一次调用从这里取材料；阶段之间不共享对话
+IR.md/ir-state → SR.md → PilotPlan.md/relations.json/pilot-state.json → kit-map.md → PRD.md → prd-status.md/qa-report.md ｜ artifacts/（外部证据/截图/测试/skill-calls）｜ registry.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F7FA;strokeColor=#B8C5D3;fontColor=#5E718A;fontSize=10;fontStyle=0;align=left;spacing=8;arcSize=8;dashed=1;" vertex="1" parent="1"><mxGeometry x="24" y="414" width="1372" height="54" as="geometry"/></mxCell>
+<mxCell id="n21" value="④ 写入 / ① 读出" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#5F8F63;strokeWidth=1.6;fontSize=10;fontColor=#5E718A;" edge="1" parent="1" source="n4" target="n20"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n22" value="VeriKit CLI
+外部安装或同级 ../VeriKit
+BM25 在 100 个 Kit 里
+初筛出 top-10 候选" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F7FA;strokeColor=#B8C5D3;fontColor=#1F3A57;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="24" y="506" width="335" height="92" as="geometry"/></mxCell>
+<mxCell id="n23" value="VeriKit Kit 文档
+VeriKit 插件/skills 提供
+参考文档按需读取
+VeriPilot 不生成/内置全集" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F7FA;strokeColor=#B8C5D3;fontColor=#1F3A57;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="371" y="506" width="335" height="92" as="geometry"/></mxCell>
+<mxCell id="n24" value="lib/ 校验与状态脚本
+contract/static/readiness/flow/scope
+state/lock/registry/relations
+evidence/qa/trace/metrics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F7FA;strokeColor=#B8C5D3;fontColor=#1F3A57;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="718" y="506" width="335" height="92" as="geometry"/></mxCell>
+<mxCell id="n25" value="外部 adapter
+构建/签名/运行可选接入
+产物经 evidence 归档
+核心仓库不内置" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F7FA;strokeColor=#B8C5D3;fontColor=#1F3A57;fontSize=10;fontStyle=1;align=center;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="1065" y="506" width="335" height="92" as="geometry"/></mxCell>
+<mxCell id="n26" value="其他入口：/veripilot:ir 只整理意图；/veripilot:select 只跑到选型报告；/veripilot:dev 跑工作流管线；/veripilot:pilot 加协同 gate 与 milestone QA；/veripilot:veripilot-status 读 registry.json。
+中断续跑：重新进入时主会话用 lib/state.js 看 workspace 缺哪个文件，从那一步接着跑。" style="rounded=1;whiteSpace=wrap;html=1;fillColor=white;strokeColor=#8AA1B8;fontColor=#5E718A;fontSize=10;fontStyle=0;align=left;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="24" y="606" width="1372" height="44" as="geometry"/></mxCell>
+<mxCell id="n27" value="颜色：橙 = 需要你出现｜蓝 = 主会话（编排）｜绿 = 子代理上下文（一次性）｜灰 = 文件与脚本（确定性）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontColor=#5E718A;fontSize=10;fontStyle=0;align=left;spacing=8;arcSize=8;" vertex="1" parent="1"><mxGeometry x="24" y="670" width="1372" height="26" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,16 @@
+{
+  "description": "选型召回回归金标（mini，10 例，源自 workspace/20260611-b-validation 实测）。断言: 期望 Kit 必须出现在召回 top-5（召回层职责=保证候选可达，top-1 精度由 LLM 终选层负责）。expect_recipe 为可选断言（命中的 validated recipe id）。",
+  "top_k": 5,
+  "cases": [
+    { "id": "T0", "task": "做一个待办事项功能，重启后还能读到之前保存的待办项", "expect_in_topk": ["arkdata"], "expect_recipe": "local-persistence" },
+    { "id": "T1", "task": "任务到期时弹出本地通知，点击通知跳转到任务详情页", "expect_in_topk": ["notification-kit"], "expect_recipe": "notification-with-action" },
+    { "id": "T2", "task": "扫描二维码并读取其中的文本内容", "expect_in_topk": ["scan-kit"] },
+    { "id": "T3", "task": "拍照并把照片保存到系统相册", "expect_in_topk": ["camera-kit", "media-library-kit"] },
+    { "id": "T4", "task": "获取当前位置并显示所在城市", "expect_in_topk": ["location-kit"] },
+    { "id": "T5", "task": "应用内购买会员订阅", "expect_in_topk": ["iap-kit"] },
+    { "id": "T6", "task": "用华为账号一键登录", "expect_in_topk": ["account-kit"] },
+    { "id": "T7", "task": "播放本地音频文件，支持暂停和进度拖动", "expect_in_topk": ["media-kit"], "expect_recipe": "media-playback" },
+    { "id": "T8", "task": "做一个桌面服务卡片显示今日天气", "expect_in_topk": ["form-kit"], "expect_recipe": "service-widget" },
+    { "id": "T9", "task": "把用户选择的图片上传到服务器", "expect_in_topk": ["network-kit"] }
+  ]
+}

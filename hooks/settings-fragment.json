@@ -1,0 +1,15 @@
+{
+  "_comment": "项目级 settings 片段；插件或本地注册器可合并进 <repo>/.claude/settings.json。核心只注册 VeriPilot 自有钩子；VeriKit 的路由/审计钩子由 VeriKit 独立提供。",
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/hooks/context-metrics.cjs\""
+          }
+        ]
+      }
+    ]
+  }
+}
