@@ -86,8 +86,7 @@ VeriPilot 不安装 VeriKit、DevEco Studio、HarmonyOS SDK、示例工程或构
 | 生成 IR | `/veripilot:ir 做一个同城鲜花店 App，支持门店地图和华为登录` |
 | 查询 Kit | `/veripilot:select 扫码并把结果保存到本地` |
 | 安装后自检 | `/veripilot:veripilot-doctor` |
-| 跑完整工作流 | `/veripilot:dev 给商品详情页加收藏夹 -Project path/to/HarmonyProject` |
-| 协同计划和 QA trace | `/veripilot:pilot 给商品详情页加收藏夹 -Project path/to/HarmonyProject` |
+| 跑完整工作流 | `/veripilot:pilot 给商品详情页加收藏夹 -Project path/to/HarmonyProject` |
 | 查看状态 | `/veripilot:veripilot-status` |
 
 Claude Code 会把插件命令显示为 `/veripilot:<command>`。如果你的本地版本也支持裸命令，
