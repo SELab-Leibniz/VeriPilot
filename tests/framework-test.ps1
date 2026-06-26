@@ -713,6 +713,249 @@ Check "P7 pilot-qa accepts complete evidence classes" ($LASTEXITCODE -eq 0)
 $pstQa = Get-Content "$ptmp/pilot-state.json" -Raw | ConvertFrom-Json
 Check "P8 pilot-qa records ready gate status" ($pstQa.gate_status -eq "ready_to_advance")
 Check "P8b pilot-qa records independent review notes" (((Get-Content "$ptmp/qa-report.md" -Raw) -match "veripilot_review_notes: artifacts/m1-review-notes.md") -and ($pstQa.review_notes[0] -eq "artifacts/m1-review-notes.md"))
+
+$qaScopeTmp = Join-Path $env:TEMP ("qascope-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path "$qaScopeTmp/entry/src/main/ets/pages" -Force | Out-Null
+@"
+# Pilot Plan
+
+## 3. Milestones
+
+### M1: Current
+Contains SR:
+- SR-1: Current feature
+
+### M2: Future
+Contains SR:
+- SR-2: Future feature
+"@ | Out-File "$qaScopeTmp/PilotPlan.md" -Encoding utf8
+@"
+# PRD
+
+## Feature Kit Mapping Table
+| SR | Kit | Must output files |
+| SR-1 | arkui | entry/src/main/ets/pages/Index.ets |
+| SR-2 | arkui | entry/src/main/ets/pages/Index.ets |
+
+## Permission Matrix
+none
+
+## Acceptance Checklist
+| Milestone | SR | Acceptance |
+| M1 | SR-1 | BASE_OK |
+| M2 | SR-2 | FUTURE_OK |
+"@ | Out-File "$qaScopeTmp/PRD.md" -Encoding utf8
+@"
+| SR | build |
+| SR-1 | PASS |
+"@ | Out-File "$qaScopeTmp/prd-status.md" -Encoding utf8
+@"
+import x from 'x';
+// BASE_OK
+// FUTURE_OK
+"@ | Out-File "$qaScopeTmp/entry/src/main/ets/pages/Index.ets" -Encoding utf8
+"hap" | Out-File "$qaScopeTmp/source.hap" -Encoding utf8
+"BUILD SUCCESSFUL exit_code=0" | Out-File "$qaScopeTmp/source-build.log" -Encoding utf8
+"verify-app exit 0" | Out-File "$qaScopeTmp/source-verify.log" -Encoding utf8
+"fake png screenshot evidence" | Out-File "$qaScopeTmp/source-screen.png" -Encoding utf8
+node lib/pilot-evidence.js copy $qaScopeTmp --type hap_artifact --source "$qaScopeTmp/source.hap" --milestone M1 *> $null
+node lib/pilot-evidence.js copy $qaScopeTmp --type build_log --source "$qaScopeTmp/source-build.log" --milestone M1 *> $null
+node lib/pilot-evidence.js copy $qaScopeTmp --type verify_output --source "$qaScopeTmp/source-verify.log" --milestone M1 *> $null
+node lib/pilot-evidence.js screenshot $qaScopeTmp --milestone M1 --source "$qaScopeTmp/source-screen.png" *> $null
+node lib/pilot-evidence.js summary $qaScopeTmp --milestone M1 --text "M1 summary" *> $null
+node lib/pilot-evidence.js test-result $qaScopeTmp --milestone M1 --text "M1 tests pass" *> $null
+node lib/pilot-evidence.js human-confirmation $qaScopeTmp --milestone M1 --action approve --text "approved" *> $null
+node lib/pilot-evidence.js skill-call $qaScopeTmp --milestone M1 --sr SR-1 --subtask "SR-1 selection" --turn-id "turn-select-1" --turn-index 1 --agent main --phase selection_loop --skill kit-selection --reason "dispatch SR-1" --input "SR-1" --output "arkui" *> $null
+node lib/pilot-evidence.js agent-call $qaScopeTmp --milestone M1 --sr SR-1 --subtask "SR-1 build" --turn-id "turn-build-1" --turn-index 1 --agent harmony-app-builder --phase build_loop --reason "implemented M1 only" --input "SR-1" --output "BASE_OK" *> $null
+node lib/pilot-evidence.js capability-call $qaScopeTmp --milestone M1 --capability deveco.cli --command build --phase build_loop --status ok --exit-code 0 --project $qaScopeTmp --artifacts "m1-build.log" *> $null
+$qaScopeRaw = node lib/pilot-qa.js $qaScopeTmp --project $qaScopeTmp --milestone M1 2>&1
+$qaScopeExit = $LASTEXITCODE
+Check "P8c pilot-qa rejects future milestone source anchors" (($qaScopeExit -ne 0) -and ($qaScopeRaw -match "milestone scope clean") -and ($qaScopeRaw -match "FUTURE_OK"))
+Remove-Item -Recurse -Force $qaScopeTmp
+
+$qaTraceTmp = Join-Path $env:TEMP ("qatrace-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path "$qaTraceTmp/entry/src/main/ets/pages" -Force | Out-Null
+@"
+# Pilot Plan
+
+## 3. Milestones
+
+### M1: Current
+Contains SR:
+- SR-1: Current feature
+
+### M2: Future
+Contains SR:
+- SR-2: Future feature
+"@ | Out-File "$qaTraceTmp/PilotPlan.md" -Encoding utf8
+@"
+# PRD
+
+## Feature Kit Mapping Table
+| SR | Kit | Must output files |
+| SR-1 | arkui | entry/src/main/ets/pages/Index.ets |
+| SR-2 | arkui | entry/src/main/ets/pages/Index.ets |
+
+## Permission Matrix
+none
+
+## Acceptance Checklist
+| Milestone | SR | Acceptance |
+| M1 | SR-1 | BASE_OK |
+| M2 | SR-2 | FUTURE_OK |
+"@ | Out-File "$qaTraceTmp/PRD.md" -Encoding utf8
+@"
+| SR | build |
+| SR-1 | PASS |
+"@ | Out-File "$qaTraceTmp/prd-status.md" -Encoding utf8
+@"
+import x from 'x';
+// BASE_OK
+"@ | Out-File "$qaTraceTmp/entry/src/main/ets/pages/Index.ets" -Encoding utf8
+"hap" | Out-File "$qaTraceTmp/source.hap" -Encoding utf8
+"BUILD SUCCESSFUL exit_code=0" | Out-File "$qaTraceTmp/source-build.log" -Encoding utf8
+"verify-app exit 0" | Out-File "$qaTraceTmp/source-verify.log" -Encoding utf8
+"fake png screenshot evidence" | Out-File "$qaTraceTmp/source-screen.png" -Encoding utf8
+node lib/pilot-evidence.js copy $qaTraceTmp --type hap_artifact --source "$qaTraceTmp/source.hap" --milestone M1 *> $null
+node lib/pilot-evidence.js copy $qaTraceTmp --type build_log --source "$qaTraceTmp/source-build.log" --milestone M1 *> $null
+node lib/pilot-evidence.js copy $qaTraceTmp --type verify_output --source "$qaTraceTmp/source-verify.log" --milestone M1 *> $null
+node lib/pilot-evidence.js screenshot $qaTraceTmp --milestone M1 --source "$qaTraceTmp/source-screen.png" *> $null
+node lib/pilot-evidence.js summary $qaTraceTmp --milestone M1 --text "M1 summary" *> $null
+node lib/pilot-evidence.js test-result $qaTraceTmp --milestone M1 --text "M1 tests pass" *> $null
+node lib/pilot-evidence.js human-confirmation $qaTraceTmp --milestone M1 --action approve --text "approved" *> $null
+node lib/pilot-evidence.js skill-call $qaTraceTmp --milestone M1 --sr SR-1 --subtask "SR-1 selection" --turn-id "turn-select-1" --turn-index 1 --agent main --phase selection_loop --skill kit-selection --reason "dispatch SR-1" --input "SR-1" --output "arkui" *> $null
+node lib/pilot-evidence.js agent-call $qaTraceTmp --milestone M1 --sr SR-1 --subtask "SR-1 build" --turn-id "turn-build-1" --turn-index 1 --agent harmony-app-builder --phase build_loop --reason "implemented M1 only" --input "SR-1" --output "BASE_OK" *> $null
+node lib/pilot-evidence.js agent-call $qaTraceTmp --milestone M2 --sr SR-2 --subtask "SR-2 build" --turn-id "turn-build-2" --turn-index 2 --agent harmony-app-builder --phase build_loop --reason "future milestone was built too early" --input "SR-2" --output "FUTURE_OK" *> $null
+node lib/pilot-evidence.js capability-call $qaTraceTmp --milestone M1 --capability deveco.cli --command build --phase build_loop --status ok --exit-code 0 --project $qaTraceTmp --artifacts "m1-build.log" *> $null
+$qaTraceRaw = node lib/pilot-qa.js $qaTraceTmp --project $qaTraceTmp --milestone M1 2>&1
+$qaTraceExit = $LASTEXITCODE
+Check "P8d pilot-qa rejects future milestone build trace before current acceptance" (($qaTraceExit -ne 0) -and ($qaTraceRaw -match "future milestone build trace") -and ($qaTraceRaw -match "M2"))
+Remove-Item -Recurse -Force $qaTraceTmp
+
+$qaCapTmp = Join-Path $env:TEMP ("qacap-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path "$qaCapTmp/entry/src/main/ets/pages" -Force | Out-Null
+@"
+# Pilot Plan
+
+## 3. Milestones
+
+### M1: Current
+Contains SR:
+- SR-1: Current feature
+
+### M2: Future
+Contains SR:
+- SR-2: Future feature
+"@ | Out-File "$qaCapTmp/PilotPlan.md" -Encoding utf8
+@"
+# PRD
+
+## Feature Kit Mapping Table
+| SR | Kit | Must output files |
+| SR-1 | arkui | entry/src/main/ets/pages/Index.ets |
+| SR-2 | arkui | entry/src/main/ets/pages/Index.ets |
+
+## Permission Matrix
+none
+
+## Acceptance Checklist
+| Milestone | SR | Acceptance |
+| M1 | SR-1 | BASE_OK |
+| M2 | SR-2 | FUTURE_OK |
+"@ | Out-File "$qaCapTmp/PRD.md" -Encoding utf8
+@"
+| SR | build |
+| SR-1 | PASS |
+"@ | Out-File "$qaCapTmp/prd-status.md" -Encoding utf8
+@"
+import x from 'x';
+// BASE_OK
+"@ | Out-File "$qaCapTmp/entry/src/main/ets/pages/Index.ets" -Encoding utf8
+"hap" | Out-File "$qaCapTmp/source.hap" -Encoding utf8
+"BUILD SUCCESSFUL exit_code=0" | Out-File "$qaCapTmp/source-build.log" -Encoding utf8
+"verify-app exit 0" | Out-File "$qaCapTmp/source-verify.log" -Encoding utf8
+"fake png screenshot evidence" | Out-File "$qaCapTmp/source-screen.png" -Encoding utf8
+node lib/pilot-evidence.js copy $qaCapTmp --type hap_artifact --source "$qaCapTmp/source.hap" --milestone M1 *> $null
+node lib/pilot-evidence.js copy $qaCapTmp --type build_log --source "$qaCapTmp/source-build.log" --milestone M1 *> $null
+node lib/pilot-evidence.js copy $qaCapTmp --type verify_output --source "$qaCapTmp/source-verify.log" --milestone M1 *> $null
+node lib/pilot-evidence.js screenshot $qaCapTmp --milestone M1 --source "$qaCapTmp/source-screen.png" *> $null
+node lib/pilot-evidence.js summary $qaCapTmp --milestone M1 --text "M1 summary" *> $null
+node lib/pilot-evidence.js test-result $qaCapTmp --milestone M1 --text "M1 tests pass" *> $null
+node lib/pilot-evidence.js human-confirmation $qaCapTmp --milestone M1 --action approve --text "approved" *> $null
+node lib/pilot-evidence.js skill-call $qaCapTmp --milestone M1 --sr SR-1 --subtask "SR-1 selection" --turn-id "turn-select-1" --turn-index 1 --agent main --phase selection_loop --skill kit-selection --reason "dispatch SR-1" --input "SR-1" --output "arkui" *> $null
+node lib/pilot-evidence.js agent-call $qaCapTmp --milestone M1 --sr SR-1 --subtask "SR-1 build" --turn-id "turn-build-1" --turn-index 1 --agent harmony-app-builder --phase build_loop --reason "implemented M1 only" --input "SR-1" --output "BASE_OK" *> $null
+node lib/pilot-evidence.js capability-call $qaCapTmp --milestone M1 --capability deveco.cli --command build --phase build_loop --status ok --exit-code 0 --project $qaCapTmp --artifacts "m1-build.log" *> $null
+node lib/pilot-evidence.js capability-call $qaCapTmp --milestone M2 --capability deveco.cli --command build --phase build_loop --status ok --exit-code 0 --project $qaCapTmp --artifacts "m2-build.log" *> $null
+$qaCapRaw = node lib/pilot-qa.js $qaCapTmp --project $qaCapTmp --milestone M1 2>&1
+$qaCapExit = $LASTEXITCODE
+Check "P8e pilot-qa rejects future milestone capability trace before current acceptance" (($qaCapExit -ne 0) -and ($qaCapRaw -match "future milestone capability trace") -and ($qaCapRaw -match "M2"))
+Remove-Item -Recurse -Force $qaCapTmp
+
+$qaPrevTmp = Join-Path $env:TEMP ("qaprev-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path "$qaPrevTmp/entry/src/main/ets/pages" -Force | Out-Null
+@"
+# Pilot Plan
+
+## 3. Milestones
+
+### M1: Previous
+Contains SR:
+- SR-1: Previous feature
+
+### M2: Current
+Contains SR:
+- SR-2: Current feature
+"@ | Out-File "$qaPrevTmp/PilotPlan.md" -Encoding utf8
+@"
+# PRD
+
+## Feature Kit Mapping Table
+| SR | Kit | Must output files |
+| SR-2 | arkui | entry/src/main/ets/pages/Index.ets |
+
+## Permission Matrix
+none
+
+## Acceptance Checklist
+| Milestone | SR | Acceptance |
+| M2 | SR-2 | CURRENT_OK |
+"@ | Out-File "$qaPrevTmp/PRD.md" -Encoding utf8
+@"
+| SR | build |
+| SR-2 | PASS |
+"@ | Out-File "$qaPrevTmp/prd-status.md" -Encoding utf8
+@'
+{
+  "milestones": {
+    "M1": { "status": "pending", "srs": ["SR-1"] },
+    "M2": { "status": "in_progress", "srs": ["SR-2"] }
+  },
+  "current_milestone": "M2"
+}
+'@ | Out-File "$qaPrevTmp/pilot-state.json" -Encoding utf8
+@"
+import x from 'x';
+// CURRENT_OK
+"@ | Out-File "$qaPrevTmp/entry/src/main/ets/pages/Index.ets" -Encoding utf8
+"hap" | Out-File "$qaPrevTmp/source.hap" -Encoding utf8
+"BUILD SUCCESSFUL exit_code=0" | Out-File "$qaPrevTmp/source-build.log" -Encoding utf8
+"verify-app exit 0" | Out-File "$qaPrevTmp/source-verify.log" -Encoding utf8
+"fake png screenshot evidence" | Out-File "$qaPrevTmp/source-screen.png" -Encoding utf8
+node lib/pilot-evidence.js copy $qaPrevTmp --type hap_artifact --source "$qaPrevTmp/source.hap" --milestone M2 *> $null
+node lib/pilot-evidence.js copy $qaPrevTmp --type build_log --source "$qaPrevTmp/source-build.log" --milestone M2 *> $null
+node lib/pilot-evidence.js copy $qaPrevTmp --type verify_output --source "$qaPrevTmp/source-verify.log" --milestone M2 *> $null
+node lib/pilot-evidence.js screenshot $qaPrevTmp --milestone M2 --source "$qaPrevTmp/source-screen.png" *> $null
+node lib/pilot-evidence.js summary $qaPrevTmp --milestone M2 --text "M2 summary" *> $null
+node lib/pilot-evidence.js test-result $qaPrevTmp --milestone M2 --text "M2 tests pass" *> $null
+node lib/pilot-evidence.js human-confirmation $qaPrevTmp --milestone M2 --action approve --text "approved" *> $null
+node lib/pilot-evidence.js skill-call $qaPrevTmp --milestone M2 --sr SR-2 --subtask "SR-2 selection" --turn-id "turn-select-2" --turn-index 1 --agent main --phase selection_loop --skill kit-selection --reason "dispatch SR-2" --input "SR-2" --output "arkui" *> $null
+node lib/pilot-evidence.js agent-call $qaPrevTmp --milestone M2 --sr SR-2 --subtask "SR-2 build" --turn-id "turn-build-2" --turn-index 1 --agent harmony-app-builder --phase build_loop --reason "implemented M2" --input "SR-2" --output "CURRENT_OK" *> $null
+node lib/pilot-evidence.js capability-call $qaPrevTmp --milestone M2 --capability deveco.cli --command build --phase build_loop --status ok --exit-code 0 --project $qaPrevTmp --artifacts "m2-build.log" *> $null
+$qaPrevRaw = node lib/pilot-qa.js $qaPrevTmp --project $qaPrevTmp --milestone M2 2>&1
+$qaPrevExit = $LASTEXITCODE
+Check "P8f pilot-qa rejects current milestone before previous milestone accepted" (($qaPrevExit -ne 0) -and ($qaPrevRaw -match "previous milestones accepted") -and ($qaPrevRaw -match "M1"))
+Remove-Item -Recurse -Force $qaPrevTmp
+
 Remove-Item "$ptmp/artifacts/milestone-m1-human-confirmation.md"
 node lib/pilot-qa.js $ptmp --project $ptmp --milestone M1 --write --auto *> $null
 Check "P9 pilot-qa auto mode does not require human confirmation" (($LASTEXITCODE -eq 0) -and ((Get-Content "$ptmp/qa-report.md" -Raw) -match "human_confirmation_answers: not_required"))
@@ -905,6 +1148,10 @@ none
 "@ | Out-File "$ptmp/PRD.md" -Encoding utf8
 node lib/pilot-scope.js $ptmp --project $ptmp --milestone M1 *> $null
 Check "P10d2 pilot-scope ignores PRDCHECK mentions outside acceptance section" ($LASTEXITCODE -eq 0)
+New-Item -ItemType Directory -Path "$ptmp/VeriPilotWorkspace/trace" -Force | Out-Null
+'{"note":"TODO_DELETE_OK appears in trajectory evidence, not implementation source"}' | Out-File "$ptmp/VeriPilotWorkspace/trace/trajectory.json" -Encoding utf8
+node lib/pilot-scope.js $ptmp --project $ptmp --milestone M1 *> $null
+Check "P10d3 pilot-scope ignores VeriPilot evidence workspace copies" ($LASTEXITCODE -eq 0)
 Add-Content "$ptmp/entry/src/main/ets/pages/Index.ets" "// TODO_DELETE_OK"
 node lib/pilot-scope.js $ptmp --project $ptmp --milestone M1 *> $null
 Check "P10e pilot-scope rejects future milestone evidence in shared file" ($LASTEXITCODE -ne 0)
