@@ -86,7 +86,7 @@ AGC / API Key / 真机能力等暂不可用项的兜底方案；没有就写“�
 
 ```powershell
 node lib/contract-check.js <PRD.md.tmp 路径> --sr <SR.md 路径>
-node lib/contract-check.js workspace/<req-id>
+node lib/contract-check.js VeriPilotWorkspace/<req-id>
 ```
 
 四项要素缺一即 fail：

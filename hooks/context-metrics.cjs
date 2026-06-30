@@ -4,6 +4,8 @@
 const fs = require("fs");
 const path = require("path");
 const childProcess = require("child_process");
+let workspaceConfig = null;
+try { workspaceConfig = require("../lib/workspace-config.js"); } catch {}
 
 function allow() {
   process.stdout.write(JSON.stringify({ continue: true }));
@@ -64,28 +66,58 @@ function resolveProjectRoot(payload) {
     || process.cwd();
 }
 
+function fallbackWorkspaceRoot(root) {
+  return path.resolve(root, "VeriPilotWorkspace");
+}
+
+function resolveWorkspaceRoot(root) {
+  return workspaceConfig
+    ? workspaceConfig.resolveWorkspaceRoot({ claudeProjectRoot: root })
+    : fallbackWorkspaceRoot(root);
+}
+
+function isInside(parent, child) {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === "" || (!!rel && !rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+function reqDirFromCwd(cwd, root) {
+  if (!cwd) return null;
+  const resolved = path.resolve(cwd);
+  if (workspaceConfig && workspaceConfig.looksLikeReqDir(resolved)) return resolved;
+  const workspaceRoot = resolveWorkspaceRoot(root);
+  if (!fs.existsSync(workspaceRoot)) return null;
+  if (!isInside(workspaceRoot, resolved)) return null;
+  const rel = path.relative(workspaceRoot, resolved);
+  const first = rel.split(/[\\/]/).filter(Boolean)[0];
+  return first ? path.join(workspaceRoot, first) : null;
+}
+
 function resolveTarget(payload, root) {
   const envReq = process.env.VERIPILOT_REQ_DIR;
   if (envReq) return path.isAbsolute(envReq) ? envReq : path.resolve(root, envReq);
   const payloadReq = firstString(payload, ["veripilot_req_dir", "req_dir", "reqDir", "workspace_req_dir"]);
   if (payloadReq) return path.isAbsolute(payloadReq) ? payloadReq : path.resolve(root, payloadReq);
-  const cwd = firstString(payload, ["cwd"]) || "";
-  const resolvedCwd = cwd ? path.resolve(cwd) : "";
-  const marker = `${path.sep}workspace${path.sep}`;
-  if (resolvedCwd.includes(marker)) {
-    const after = resolvedCwd.slice(resolvedCwd.indexOf(marker) + marker.length).split(/[\\/]/)[0];
-    if (after) return resolvedCwd.slice(0, resolvedCwd.indexOf(marker) + marker.length + after.length);
-  }
-  return path.resolve(root, "workspace");
+  const cwdReq = reqDirFromCwd(firstString(payload, ["cwd"]), root);
+  if (cwdReq) return cwdReq;
+  const workspaceRoot = resolveWorkspaceRoot(root);
+  return fs.existsSync(workspaceRoot) ? workspaceRoot : null;
+}
+
+function resolveMetricsScript(root) {
+  const bundled = path.join(__dirname, "..", "lib", "pilot-metrics.js");
+  if (fs.existsSync(bundled)) return bundled;
+  return path.join(root, "lib", "pilot-metrics.js");
 }
 
 (function main() {
   try {
     const payload = parseJson(readInput());
     const root = resolveProjectRoot(payload);
-    const metrics = path.join(root, "lib", "pilot-metrics.js");
+    const metrics = resolveMetricsScript(root);
     if (!fs.existsSync(metrics)) return allow();
     const target = resolveTarget(payload, root);
+    if (!target) return allow();
     const found = findNumber(payload);
     const transcript = firstString(payload, ["transcript_path", "transcriptPath"]);
     const trigger = firstString(payload, ["trigger", "event", "hook_event_name", "hookEventName"]) || "precompact";

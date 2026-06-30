@@ -16,7 +16,7 @@ description: IR 生成与交互：把用户的感性、模糊、自然语言输�
 
 - Skill 负责理解用户意图、补全结构、识别假设、提出澄清问题。
 - `lib/ir-lifecycle.js` 负责确认状态、hash 锁定、直接编辑漂移检测。
-- `/pilot` 只在 `IR.md` confirmed 或 auto_confirmed 后进入既有 `plan_loop`。
+- `/veripilot:pilot` 只在 `IR.md` confirmed 或 auto_confirmed 后进入既有 `plan_loop`。
 
 ## 输入
 
@@ -65,7 +65,7 @@ description: IR 生成与交互：把用户的感性、模糊、自然语言输�
 
 ## 输出
 
-写入 `workspace/<req-id>/IR.md`，先 `.tmp` 后 rename。推荐固定结构：
+写入 `VeriPilotWorkspace/<req-id>/IR.md`，先 `.tmp` 后 rename。推荐固定结构：
 
 ```markdown
 # <产品名> - 产品需求文档
@@ -171,7 +171,7 @@ IR 生成 Agent 必须先选定文档格式 profile，再写 `IR.md`。默认采
 意图需求审阅（IR_generation_loop）
 
 待审阅:
-- workspace/<req-id>/IR.md
+- VeriPilotWorkspace/<req-id>/IR.md
 
 当前结论:
 - 文档状态: Draft / NeedsClarification
@@ -182,10 +182,10 @@ Approve 后进入:
 plan_loop：基于 Confirmed IR 生成 SR.md、PilotPlan.md、relations.json
 
 可用操作:
-- /ir approve <req-id>
-- /ir feedback <req-id> <自然语言修改意见>
-- 直接编辑 IR.md 后再 /ir approve <req-id>
-- /ir auto <req-id>
+- /veripilot:pilot approve
+- /veripilot:pilot feedback <自然语言修改意见>
+- 直接编辑 IR.md 后再 /veripilot:pilot approve
+- 如需无人值守，从入口重新使用 /veripilot:pilot --auto <需求>
 ```
 
 澄清问题最多 3 个，只问会改变范围、权限、安全或外部依赖的问题。普通文案风格、
@@ -218,15 +218,37 @@ plan_loop：基于 Confirmed IR 生成 SR.md、PilotPlan.md、relations.json
 
 用户可以直接改 `IR.md`。当 `confirmed_ir_hash` 与当前文件 hash 不一致时，
 `ir-lifecycle.js status --write` 会把状态改成 `needs_review`，并阻止进入 `plan_loop`。
-用户确认后再运行 `node lib/ir-lifecycle.js confirm <req-dir>` 锁定新 hash。
+After explicit user approval, run `node lib/ir-lifecycle.js confirm <req-dir> --approval-command "/veripilot:pilot approve"` to lock the new hash.
 
 ## 进入 plan_loop 的条件
 
 仅当以下命令 exit 0：
 
 ```powershell
-node lib/ir-lifecycle.js status workspace/<req-id>
+node lib/ir-lifecycle.js status VeriPilotWorkspace/<req-id>
 ```
 
+## Human Gate Runtime Contract
+
+In non-auto mode, a repeated `/veripilot:pilot <original request>`, a pasted
+same request, silence, "continue", or "go on" is not approval. Only the exact
+user-facing action `/veripilot:pilot approve` can confirm IR. A legacy approve
+form with an explicit request id after `approve` is accepted only for
+compatibility or when a non-current historical request must be disambiguated.
+
+The runtime command for non-auto approval must include the visible approve
+command as evidence:
+
+```powershell
+node lib/ir-lifecycle.js confirm <req-dir> --approval-command "/veripilot:pilot approve"
+```
+
+`node lib/ir-lifecycle.js confirm <req-dir>` without `--approval-command` must
+be treated as a protocol violation and must not be used to advance to
+`plan_loop`.
+
+`--auto` confirmation is allowed only when the request was initialized in auto
+mode (`ir-state.json` has `mode: "auto"`).
+
 才允许进入既有 `plan_loop`。缺少 `ir-state.json` 的历史 workspace 兼容旧流程；
-但新 `/ir`、新版 `/pilot` 创建的 workspace 必须走确认状态。
+但新 `/veripilot:ir`、新版 `/veripilot:pilot` 创建的 workspace 必须走确认状态。

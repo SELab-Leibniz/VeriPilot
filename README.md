@@ -1,127 +1,298 @@
 # VeriPilot
 
-VeriPilot 是一个面向 HarmonyOS / ArkTS 开发的 Claude Code agent 工作流框架。
+[中文](#中文) | [English Quick Start](#english-quick-start)
 
-它的核心不是内置构建工具链，而是把一句话需求变成可追踪、可审阅、可续跑的工程协作协议：
-IR、SR、Kit 选型、PRD 合约、PilotPlan、关系图、状态机、证据索引和 Skill 调用轨迹。
+## 中文
 
-## 核心能力
+VeriPilot 是一个 Claude Code 插件，帮助你把 ArkTS App 需求拆成可审阅、可验证的开发流程。
 
-| 能力 | 说明 |
-|---|---|
-| IR 生成 | 把模糊需求整理成高技术就绪度需求草案。 |
-| SR 拆解 | 拆成可独立实现、独立验收的 SR 清单。 |
-| Milestone 粒度 | 按 coarse/normal/fine 把已拆出的 SR 打包进 milestones。 |
-| Kit 选型 | 通过外部 VeriKit 召回 HarmonyOS Kits，再由 agent 终选。 |
-| PRD 合约 | 固化文件映射、数据键名、权限矩阵、验收清单。 |
-| Pilot 编排 | 维护 PilotPlan、relations.json、pilot-state 和 QA trace。 |
-| 确定性校验 | `lib/` 提供 contract/static/readiness/flow/scope/qa/evidence/trace 等脚本。 |
-| 外部能力接入 | capability manifest + registry/runner 发现并调用外部 adapter。 |
+### 你可以用它做什么
 
-构建、签名、安装、模拟器、DevEco Studio 自动化不属于当前核心仓库。需要这些能力时，
-通过外部 project/build adapter 提供，再把产物和日志用 `pilot-evidence.js` 归档到 workspace。
-已安装 adapter 可用以下命令发现和体检：
+- 从一句需求生成 IR / SR / PRD / PilotPlan。
+- 让 Claude Code 按 milestone 逐步实现和验收。
+- 记录 Kit 选型、证据和状态信息。
+
+### 它不是什么
+
+- 不替你安装 DevEco Studio。
+- 不替你安装 DevEco CLI。
+- 不替你安装 VeriKit。
+
+### 适合谁
+
+- 想用 Claude Code 辅助 HarmonyOS App 开发的人。
+- 想要交互式完善需求、拆解需求，并逐里程碑完成 App 开发的人。
+
+### 开始前准备
+
+请先准备好这些工具：
+
+1. Claude Code
+2. Node.js 20+
+3. DevEco Studio
+4. DevEco CLI
+5. VeriKit
+6. 一个已有或准备创建的 HarmonyOS 项目目录
+
+### 安装 DevEco Studio
+
+从华为开发者网站安装 DevEco Studio，注册开发者账号并下载好模拟器。
+
+安装后，后面的自检命令会尝试发现 DevEco Studio。
+
+### 安装 DevEco CLI
+
+在系统终端里运行：
 
 ```sh
-node lib/veripilot-doctor.js
-node lib/capability-registry.js list --json
-node lib/capability-registry.js doctor <capability-id> --json
+npm install -g @deveco/deveco-cli@latest
+devecocli --version
 ```
 
-adapter 的 `doctor` 输出应包含真实工具路径、版本和 API version；当 VeriKit 或鸿蒙工具升级时，
-优先更新对应 adapter 的 manifest/doctor 解析逻辑，而不是修改 VeriPilot core。
+Windows PowerShell 如果提示 `npm.ps1` 找不到 `npm-cli.js`，请改用：
 
-当前唯一内置鸿蒙工具链 adapter 是 `deveco.cli` manifest/wrapper，用于识别本机 DevEco CLI、
-`C:\Program Files\Huawei\command-line-tools`、SDK/API、hdc、Emulator 和 MCP check 能力；
-它通过 `devecocli` 提供 doctor/preflight/create/build/clean/device-list/hdc-targets/emulator-list/emulator-start/emulator-stop/run/log/docs，
-并通过 hdc 提供 screenshot/dump-layout/click/click-by-layout/swipe/input-text/key-event/unlock/aa-start 等 UI 证据命令。实际工具仍由用户本机安装和升级。
-
-在报告“无模拟器/无设备/无法截图/缺签名材料”之前，工作区必须先记录
-`deveco.cli preflight`。未探测时应显示 `not_probed`；`device_targets.status=no_targets`
-只表示当前没有 hdc target；debug build/run 不要求签名材料，release 签名只在发布/分发目标中阻断。
-
-## 仓库结构
-
-```
-.claude-plugin/     Claude Code 插件元数据
-agents/             工作流执行和机器复审 agents
-commands/           /veripilot:ir /veripilot:select /veripilot:dev /veripilot:pilot ...
-skills/             IR、SR、Kit 选型、PRD 合成方法论
-lib/                状态机、校验、门禁、证据、trace、VeriKit resolver、capability registry/runner
-schemas/            capability/adapter 结构化协议
-templates/          workspace 产物模板
-docs/               架构、命令、workspace 和 adapter 协议
-tests/              框架回归测试
-hooks/              可选项目级 hook 片段
-adapters/           可选外部能力 adapter（内置 deveco.cli）
+```powershell
+npm.cmd install -g @deveco/deveco-cli@latest
+devecocli --version
 ```
 
-## 前置条件
+如果 `devecocli --version` 不能输出版本，请先修复 DevEco CLI 或 PATH。
 
-- 操作系统：macOS 或 Windows。
-- Claude Code：用于安装和运行 VeriPilot 插件命令。
-- Node.js 20+：用于 VeriPilot 的确定性 `lib/*.js` 检查脚本。
-- VeriKit：选型阶段必需。可设置 `VERIKIT_CLI`，把 VeriKit 放在同级 `../VeriKit`，或让 `verikit` 出现在 PATH。
-- DevEco Studio 6.1+ 与 HarmonyOS SDK/API：提供本机 command-line-tools、SDK、hdc、Emulator 等基础工具。
-- DevEco CLI：通过 `npm install -g @deveco/deveco-cli@latest` 安装；安装后确认 `devecocli --version` 可运行。若不在 PATH，设置 `DEVECOCLI` 指向 `devecocli`/`devecocli.cmd`。
-- 可选设备或模拟器：运行、截图、dump-layout、click、unlock、aa-start 等运行态证据需要 hdc 可连接设备。
-- PowerShell：仅用于 Windows 上运行当前回归脚本 `tests/framework-test.ps1`；日常 doctor 命令可在 macOS shell/zsh/bash、Windows PowerShell/cmd/Git Bash 中执行。
+### 安装 VeriKit
 
-VeriPilot 不安装 VeriKit、DevEco Studio、HarmonyOS SDK、示例工程或构建工具。
-
-## 使用
-
-安装方式以 Claude Code 插件为准：
+在 Claude Code 里运行：
 
 ```text
-/plugin marketplace add <this-repo-or-path>
-/plugin install veripilot@veripilot-local
-/reload-plugins
+/plugin marketplace add rshu/VeriKit
+/plugin marketplace list
+/plugin install verikit@verikit-local
+/plugin list
 ```
 
-常用命令：
+`/plugin list` 里应能看到已启用的 `verikit`；显示为 user scope 或当前项目的 project scope 都可以。
 
-| 目标 | 命令 |
-|---|---|
-| 生成 IR | `/veripilot:ir 做一个同城鲜花店 App，支持门店地图和华为登录` |
-| 查询 Kit | `/veripilot:select 扫码并把结果保存到本地` |
-| 安装后自检 | `/veripilot:veripilot-doctor` |
-| 跑完整工作流 | `/veripilot:pilot 给商品详情页加收藏夹 -Project path/to/HarmonyProject` |
-| 查看状态 | `/veripilot:veripilot-status` |
+### 安装 VeriPilot
 
-Claude Code 会把插件命令显示为 `/veripilot:<command>`。如果你的本地版本也支持裸命令，
-裸命令可用；文档优先使用带插件命名空间的形式，避免和内置命令或其他插件冲突。
+在 Claude Code 里运行：
 
-## 验证
+```text
+/plugin marketplace add SELab-Leibniz/VeriPilot
+/plugin install veripilot@veripilot-local
+/reload-plugins
+/plugin list
+```
 
-安装插件后，先在 Claude Code 里运行：
+`/plugin list` 里应能看到 `veripilot`。
+
+### 第一次自检
+
+在 Claude Code 里运行：
 
 ```text
 /veripilot:veripilot-doctor
 ```
 
-也可以在仓库根目录直接运行跨平台自检：
+自检会检查：
+
+- VeriKit 是否可用。
+- DevEco Studio 是否可发现。
+- DevEco CLI 是否可用。
+
+如果结果是 `ok` 或某项显示 `available`，说明这一项已准备好。
+如果结果是 `missing`、`blocked` 或某项没有路径，请先按输出里的 install hint 修复环境。
+
+### 跑第一个需求
+
+在 Claude Code 中打开你的 HarmonyOS 项目目录，或者打开一个准备用来创建项目的空目录。
+
+然后运行：
+
+```text
+/veripilot:pilot "请从空文件夹创建一个待办 App，包含增加和删除任务功能"
+```
+
+默认情况下，VeriPilot 会把 Claude Code 当前打开的目录当作 HarmonyOS 项目目录。
+
+如果当前目录是空目录，VeriPilot 会尝试通过已安装的 DevEco CLI adapter 进入项目创建流程。
+如果当前目录已经是 HarmonyOS 项目，VeriPilot 会在这个项目里逐步完成需求。
+
+### 过程中怎么回复
+
+常用命令只有这几个：
+
+```text
+/veripilot:pilot "一句话需求或者需求文档路径"
+/veripilot:pilot approve
+/veripilot:pilot "用户反馈"
+/veripilot:veripilot-doctor
+```
+
+- `approve`：同意当前阶段，继续下一步。
+- `"用户反馈"`：告诉 VeriPilot 你想修改哪里。
+
+示例：
+
+```text
+/veripilot:pilot "请根据 requirements.md 创建一个记账 App"
+```
+
+其他操作按 Agent 的交互提醒回复即可。
+
+### 产物在哪里
+
+VeriPilot 会把过程产物写到：
+
+```text
+VeriPilotWorkspace/<req-id>/
+```
+
+`<req-id>` 是每次需求的编号。
+
+## English Quick Start
+
+VeriPilot is a Claude Code plugin that helps turn ArkTS app requirements into a reviewable and verifiable development workflow.
+
+### What You Can Do With It
+
+- Generate IR / SR / PRD / PilotPlan from a short request.
+- Let Claude Code implement and verify the app milestone by milestone.
+- Record Kit selection, evidence, and workflow state.
+
+### What It Does Not Do
+
+- It does not install DevEco Studio for you.
+- It does not install DevEco CLI for you.
+- It does not install VeriKit for you.
+
+### Who It Is For
+
+- Developers who want to use Claude Code for HarmonyOS app development.
+- Users who want an interactive workflow for refining requirements, splitting work, and completing an app milestone by milestone.
+
+### Before You Start
+
+Prepare these tools first:
+
+1. Claude Code
+2. Node.js 20+
+3. DevEco Studio
+4. DevEco CLI
+5. VeriKit
+6. An existing or empty HarmonyOS project directory
+
+### Install DevEco Studio
+
+Install DevEco Studio from Huawei Developer, and register your developer account and download the emulator first.
+
+After installation, the doctor command below will try to discover DevEco Studio.
+
+### Install DevEco CLI
+
+Run this in your system terminal:
 
 ```sh
-node lib/veripilot-doctor.js
-node lib/veripilot-doctor.js --json
+npm install -g @deveco/deveco-cli@latest
+devecocli --version
 ```
 
-它会检查 VeriKit、`deveco.cli` adapter、DevEco CLI、鸿蒙 command-line-tools 版本、SDK API version、
-hdc、Emulator、MCP check 等基础工具是否可发现。若缺少 `devecocli` 或 VeriKit，doctor 会返回非零退出码并给出安装/环境变量提示。插件安装过程本身不会自动执行这些脚本。
+If Windows PowerShell reports that `npm.ps1` cannot find `npm-cli.js`, use:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tests\framework-test.ps1
+npm.cmd install -g @deveco/deveco-cli@latest
+devecocli --version
 ```
 
-这只验证 agent workflow 框架，不构建 HarmonyOS 应用。
+If `devecocli --version` does not print a version, fix DevEco CLI or PATH first.
 
-## 边界
+### Install VeriKit
 
-- 本仓可以修改用户传入的目标工程文件，但不会创建、构建或签名工程。
-- 空目录初始化、DevEco/SDK 探测、构建、运行和 UI 证据采集，应通过 `deveco.cli` 或外部 adapter 进入 capability runner；core 不现场拼工具链命令。
-- 外部 adapter 使用 `veripilot.capability.v1` manifest 和 `veripilot.adapter_*` 结果协议接入。
-- macOS/Windows 都可以运行核心 workflow；实际 HarmonyOS 构建能力取决于 `devecocli`、SDK、设备/模拟器和本机工具。
+Run this inside Claude Code:
+
+```text
+/plugin marketplace add rshu/VeriKit
+/plugin marketplace list
+/plugin install verikit@verikit-local
+/plugin list
+```
+
+`/plugin list` should show an enabled `verikit`; user scope or the current project scope is fine.
+
+### Install VeriPilot
+
+Run this inside Claude Code:
+
+```text
+/plugin marketplace add SELab-Leibniz/VeriPilot
+/plugin install veripilot@veripilot-local
+/reload-plugins
+/plugin list
+```
+
+`/plugin list` should show `veripilot`.
+
+### First Check
+
+Run this inside Claude Code:
+
+```text
+/veripilot:veripilot-doctor
+```
+
+The doctor checks:
+
+- VeriKit availability.
+- DevEco Studio discovery.
+- DevEco CLI availability.
+
+If the overall status is `ok`, or an item says `available`, that part is ready.
+If the status is `missing`, `blocked`, or a tool path is empty, follow the install hint in the output first.
+
+### Run Your First Request
+
+Open your HarmonyOS project directory in Claude Code, or open an empty directory where you want a new project to be created.
+
+Then run:
+
+```text
+/veripilot:pilot "Create a todo app from an empty folder, with add and delete task features"
+```
+
+By default, VeriPilot uses the current Claude Code project directory as the HarmonyOS project directory.
+
+If the current directory is empty, VeriPilot will try to enter the project creation flow through the installed DevEco CLI adapter.
+If the current directory is already a HarmonyOS project, VeriPilot will work in that project milestone by milestone.
+
+### How To Reply During The Workflow
+
+The beginner command surface is intentionally small:
+
+```text
+/veripilot:pilot "<one-sentence request or requirement file path>"
+/veripilot:pilot approve
+/veripilot:pilot "<your feedback>"
+/veripilot:veripilot-doctor
+```
+
+- `approve`: accept the current stage and continue.
+- `"<your feedback>"`: tell VeriPilot what you want changed.
+
+Example:
+
+```text
+/veripilot:pilot "Create a budgeting app from requirements.md"
+```
+
+For anything else, follow the Agent's interactive prompt.
+
+### Where Outputs Go
+
+VeriPilot writes workflow artifacts to:
+
+```text
+VeriPilotWorkspace/<req-id>/
+```
+
+`<req-id>` is the request id for each run.
 
 ## License
 

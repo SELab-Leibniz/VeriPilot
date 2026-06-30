@@ -5,7 +5,7 @@
 /examples/
 
 # ===== Runtime artifacts =====
-/workspace/
+/VeriPilotWorkspace/
 **/oh_modules/
 **/build/
 *.hap

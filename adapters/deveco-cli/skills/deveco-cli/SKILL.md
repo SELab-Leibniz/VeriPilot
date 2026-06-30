@@ -14,8 +14,16 @@ results into standard VeriPilot adapter JSON and evidence.
 ```powershell
 node lib/capability-registry.js doctor deveco.cli --json
 node lib/capability-runner.js deveco.cli doctor --json
-node lib/capability-runner.js deveco.cli preflight --project <PROJECT_PATH> --req-dir workspace/<req-id> --artifacts workspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli preflight --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
+
+`--project` is optional in normal VeriPilot use. If omitted, the capability
+runner resolves it with `workspaceConfig.resolveProjectRoot()`, which defaults
+to the current Claude project directory. For `create`, pass the resolved
+project root itself; do not synthesize a child directory from the req-id, app
+name, feature name, or a slug such as `todolist`. Use `VERIPILOT_APP_NAME`,
+`VERIPILOT_BUNDLE_NAME`, or other adapter metadata when only the app identity
+needs to change.
 
 Read the `veripilot.adapter_doctor.v1` output before acting. It reports:
 
@@ -47,7 +55,7 @@ doctor output over memory:
 
 | Command | Purpose | Notes |
 |---|---|---|
-| `create` | Initialize a missing or empty HarmonyOS project | Uses `devecocli create --app-name ... --project-path ...`; override app/bundle/API with `VERIPILOT_APP_NAME`, `VERIPILOT_BUNDLE_NAME`, `VERIPILOT_API_LEVEL`, or the full argv with `VERIPILOT_DEVECO_CREATE_ARGS`. |
+| `create` | Initialize a missing or empty HarmonyOS project | Uses `devecocli create --app-name ... --project-path <resolved-project-root>`; override app/bundle/API with `VERIPILOT_APP_NAME`, `VERIPILOT_BUNDLE_NAME`, `VERIPILOT_API_LEVEL`, or the full argv with `VERIPILOT_DEVECO_CREATE_ARGS`. |
 | `preflight` | Probe toolchain, hdc targets, emulator list, and debug/release signing state | Does not require a connected device; `no_targets` is a current state, not a capability failure. |
 | `build` | Build with DevEco CLI | Uses `devecocli build`; archives `hap_artifact`; override with `VERIPILOT_DEVECO_BUILD_ARGS`. |
 | `clean` | Clean build outputs | Uses `devecocli build clean`; override with `VERIPILOT_DEVECO_CLEAN_ARGS`. |
@@ -83,13 +91,32 @@ Prefer `dump-layout` assertions over screenshot guessing for automated UI
 verification. If a device command reports no target or a locked screen, surface
 that gap instead of fabricating success.
 
+## Runtime Evidence Closure
+
+When `preflight` reports `devecocli`, `hdc`, and a connected device target, run
+runtime evidence commands before accepting visual debt. When
+`device_targets.status=no_targets` but `emulator_tool` is available and
+`emulators.instances` includes a stopped or running emulator, try this sequence:
+
+```powershell
+node lib/capability-runner.js deveco.cli emulator-start --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli run --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli dump-layout --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli screenshot --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+```
+
+Set `VERIPILOT_EMULATOR_NAME` when needed. Do not write `visual-deferral` just
+because `device_targets.status=no_targets`; first archive a runtime attempt
+(`emulator-start`, `run`, `screenshot`, or `dump-layout`) or an explicit human
+confirmation that final manual visual QA is being deferred.
+
 ## Evidence
 
 Run through the capability runner when evidence should be archived:
 
 ```powershell
-node lib/capability-runner.js deveco.cli build --project <PROJECT_PATH> --req-dir workspace/<req-id> --artifacts workspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
-node lib/capability-runner.js deveco.cli screenshot --req-dir workspace/<req-id> --artifacts workspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli build --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli screenshot --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
 
 The runner records `artifacts/capability-calls.jsonl`, which QA uses to

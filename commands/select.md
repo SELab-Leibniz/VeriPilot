@@ -6,7 +6,7 @@ description: 选型咨询（R1）：对一句话需求做轻量 SR 分解 + 两�
 
 用户需求: $ARGUMENTS
 
-这是 R1 选型咨询流程（`docs/workflow-design.md` v3 §2）。**只出报告，不写代码。**
+这是 R1 选型咨询流程。**只出报告，不写代码。**
 
 执行步骤:
 
@@ -19,4 +19,4 @@ description: 选型咨询（R1）：对一句话需求做轻量 SR 分解 + 两�
    弃选理由、recipe 引用、置信度（触发因子或 auto-pass）。
 4. 任一 SR 命中置信度硬规则 → 用 AskUserQuestion 问用户三选一（终选推荐 /
    召回或配方方案 / 自定），等待选择后更新报告。
-5. 报告结尾注明: 「如需直接开发，用 `/veripilot:dev <同样的需求>`（可加 -Project <路径>）」。
+5. 报告结尾注明: 「如需进入可追踪开发流程，用 `/veripilot:pilot <同样的需求>`（可加 -Project <路径>）」。

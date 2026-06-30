@@ -12,8 +12,16 @@ emulators directly. Route those actions through:
 ```powershell
 node lib/capability-registry.js list --json
 node lib/capability-registry.js doctor deveco.cli --json
-node lib/capability-runner.js deveco.cli <command> --project <PROJECT_PATH> --req-dir workspace/<req-id> --artifacts workspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli <command> --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
+
+`--project` is optional for normal `/veripilot:pilot` flows: when omitted, the
+runner resolves it through `workspaceConfig.resolveProjectRoot()`, defaulting to
+the current Claude project directory. When creating a new project in an empty
+Claude directory, use that directory itself as the project root. Do not append
+the req-id, app name, feature name, or a slug such as `todolist`; set
+`VERIPILOT_APP_NAME` when the DevEco app name needs to differ from the folder
+name.
 
 ## Evidence-First Rule
 
@@ -21,7 +29,7 @@ Before telling the user that signing, emulator/device, screenshot, or UI
 automation is unavailable, run:
 
 ```powershell
-node lib/capability-runner.js deveco.cli preflight --project <PROJECT_PATH> --req-dir workspace/<req-id> --artifacts workspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli preflight --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
 
 Interpret `preflight` as a probe, not a pass/fail build result:
@@ -47,6 +55,25 @@ Interpret `preflight` as a probe, not a pass/fail build result:
 | `emulator-list` / `emulator-start` / `emulator-stop` | Inspect or control local emulator instances. |
 | `log` | Capture runtime logs as `verify_output`. |
 | `docs-catalog` / `docs-search` / `docs-read` | Query local DevEco CLI docs. |
+
+## Runtime Evidence Closure
+
+When `preflight` shows `devecocli`, `hdc`, and a connected device target are
+available, attempt runtime evidence before accepting visual debt. When
+`device_targets.status=no_targets` but `emulator_tool` is available and the
+emulator list contains a stopped or running instance, first try:
+
+```powershell
+node lib/capability-runner.js deveco.cli emulator-start --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli run --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli dump-layout --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli screenshot --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+```
+
+Set `VERIPILOT_EMULATOR_NAME` when more than one emulator is available.
+Do not write `visual-deferral` just because `device_targets.status=no_targets`; either
+record a runtime command attempt (`emulator-start`, `run`, `screenshot`, or
+`dump-layout`) or record explicit human confirmation to defer final visual QA.
 
 ## UI Evidence Commands
 

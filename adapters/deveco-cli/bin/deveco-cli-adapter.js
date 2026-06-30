@@ -612,7 +612,7 @@ function cmdPreflight(rest) {
         : { status: "failed", instances: [], raw: stripAnsi(`${emulatorProbe ? emulatorProbe.stdout : ""}\n${emulatorProbe ? emulatorProbe.stderr : ""}`), error: emulatorProbe && (emulatorProbe.error || "devecocli emulator list failed") },
     signing: projectSigningInfo(project),
     guidance: {
-      device_targets: "no_targets means no current hdc target; it does not mean the machine lacks emulator/device capability.",
+      device_targets: "device target state is runtime telemetry for later DevEco CLI workflows, not install remediation.",
       debug_signing: "debug signing material is not required for normal DevEco CLI build/run evidence.",
       release_signing: "report release signing as missing only when release packaging/distribution is in scope."
     }
@@ -620,8 +620,7 @@ function cmdPreflight(rest) {
   const outFile = writeLog(artifacts, "preflight.json", JSON.stringify(preflight, null, 2) + "\n");
   const warnings = [
     ...(!d.devecocli ? ["devecocli not found; build/run/docs commands are unavailable until DEVECOCLI or PATH is fixed."] : []),
-    ...(!d.hdc ? ["hdc not found; screenshot/layout/click commands are unavailable."] : []),
-    ...(preflight.device_targets.status === "no_targets" ? ["No hdc target is currently connected; runtime evidence needs an emulator or device to be started later."] : [])
+    ...(!d.hdc ? ["hdc not found; screenshot/layout/click commands are unavailable."] : [])
   ];
   print(result("ok", {
     artifacts: [{ type: "verify_output", path: outFile }],

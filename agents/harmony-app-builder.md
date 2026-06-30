@@ -9,7 +9,7 @@ tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 You are the scoped executor for the VeriPilot workflow. You do not own the
 whole conversation and you do not run a bundled build toolchain. The
 orchestrator calls you with a `MODE`, a small briefing, and paths under
-`workspace/<req-id>/`.
+`VeriPilotWorkspace/<req-id>/`.
 
 ## Skill Invocation Trace Contract
 

@@ -36,26 +36,43 @@ if (Test-Path ".claude/settings.json") {
 } else { Write-Output "PASS  A1 no .claude/settings.json (nothing registered yet)" }
 Check "A2 CLAUDE.md references workflow commands" ([bool]((Get-Content "CLAUDE.md" -Raw) -match "/veripilot:select"))
 $pluginManifest = [System.IO.File]::ReadAllText((Resolve-Path ".claude-plugin/plugin.json").Path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+$marketplaceManifest = [System.IO.File]::ReadAllText((Resolve-Path ".claude-plugin/marketplace.json").Path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+$packageManifest = [System.IO.File]::ReadAllText((Resolve-Path "package.json").Path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 Check "A3 Claude plugin manifest relies on component auto-discovery" ((-not ($pluginManifest.PSObject.Properties.Name -contains "agents")) -and (-not ($pluginManifest.PSObject.Properties.Name -contains "commands")) -and (-not ($pluginManifest.PSObject.Properties.Name -contains "skills")))
 Check "A4 Claude plugin avoids built-in slash command collisions" ((-not (Test-Path "commands/doctor.md")) -and (Test-Path "commands/veripilot-doctor.md") -and (-not (Test-Path "commands/status.md")) -and (Test-Path "commands/veripilot-status.md"))
-$bFiles = @("skills/ir-generation/SKILL.md", "skills/kit-selection/SKILL.md", "commands/ir.md", "commands/select.md", "docs/workspace-spec.md")
+Check "A4b marketplace has beginner-readable description" ([bool]($marketplaceManifest.description -match "HarmonyOS|ArkTS|VeriPilot"))
+$packageFiles = @($packageManifest.files)
+Check "A5 published package excludes docs directory" ((-not (Test-Path "docs")) -and (-not ($packageFiles -contains "docs")))
+$readme = [System.IO.File]::ReadAllText((Resolve-Path "README.md").Path, [System.Text.Encoding]::UTF8)
+Check "A6 README exposes only beginner command surface" (($readme -match "English Quick Start") -and ($readme -match "/veripilot:pilot") -and ($readme -match "/veripilot:veripilot-doctor") -and (-not ($readme -match "/veripilot:ir|/veripilot:select|/veripilot:veripilot-status|/veripilot:pilot status|/veripilot:pilot resume")))
+Check "A7 README gives Windows npm.cmd fallback" (($readme -match "npm\.cmd install -g @deveco/deveco-cli@latest") -and ($readme -match "npm\.ps1"))
+Check "A8 README verifies Claude plugin list" (($readme -match "/plugin list") -and ($readme -match "verikit") -and ($readme -match "veripilot") -and ($readme -match "user scope|project scope|user or project scope"))
+$bFiles = @("skills/ir-generation/SKILL.md", "skills/kit-selection/SKILL.md", "commands/ir.md", "commands/select.md")
 Check "B1 selection-chain files exist" (@($bFiles | Where-Object { -not (Test-Path $_) }).Count -eq 0)
 Check "B2 agent has MODE routing" ([bool]((Get-Content "agents/harmony-app-builder.md" -Raw) -match "MODE"))
-$cFiles = @("skills/sr-decomposition/SKILL.md", "skills/prd-synthesis/SKILL.md", "skills/deveco-cli/SKILL.md", "commands/dev.md", "commands/pilot.md", "commands/veripilot-doctor.md")
+$cFiles = @("skills/sr-decomposition/SKILL.md", "skills/prd-synthesis/SKILL.md", "skills/deveco-cli/SKILL.md", "commands/pilot.md", "commands/veripilot-doctor.md", "lib/workspace-config.js")
 Check "C1 pipeline files exist" (@($cFiles | Where-Object { -not (Test-Path $_) }).Count -eq 0)
-Check "C2 commands declare skill trace rule" (((Get-Content "commands/pilot.md" -Raw) -match "skill_trace_rule") -and ((Get-Content "commands/dev.md" -Raw) -match "skill_trace_rule") -and ((Get-Content "commands/select.md" -Raw) -match "skill_trace_rule") -and ((Get-Content "commands/ir.md" -Raw) -match "skill_trace_rule"))
+Check "C2 commands declare skill trace rule" (((Get-Content "commands/pilot.md" -Raw) -match "skill_trace_rule") -and ((Get-Content "commands/select.md" -Raw) -match "skill_trace_rule") -and ((Get-Content "commands/ir.md" -Raw) -match "skill_trace_rule"))
 Check "C3 trace rule is owned by commands and agent, not stage skill files" (((Get-Content "commands/pilot.md" -Raw) -match "skill_trace_rule") -and ((Get-Content "agents/harmony-app-builder.md" -Raw) -match "Skill invocation trace contract"))
 Check "C4 agent knows skill trace contract" ((Get-Content "agents/harmony-app-builder.md" -Raw) -match "Skill invocation trace contract")
-$devCommand = Get-Content "commands/dev.md" -Raw
 $pilotCommand = Get-Content "commands/pilot.md" -Raw
 $builderAgent = Get-Content "agents/harmony-app-builder.md" -Raw
-Check "C5 static-gate templates require milestone scope" (($devCommand -match "static-gate\.js.*--milestone") -and ($pilotCommand -match "static-gate\.js.*--milestone") -and ($builderAgent -match "static-gate\.js.*--milestone"))
-Check "C6 workflow declares external build boundary" (($devCommand -match "Build/sign/run is external|外部 adapter") -and ($builderAgent -match "external adapter"))
-Check "C6b commands route external adapters through capability registry/runner" (($devCommand -match "capability-registry\.js list") -and ($devCommand -match "capability-runner\.js") -and ($pilotCommand -match "capability-registry\.js list") -and ($pilotCommand -match "capability-runner\.js"))
+Check "C4b dev command workflow is removed" (-not (Test-Path "commands/dev.md"))
+Check "C4c pilot command defaults project to Claude directory" (($pilotCommand -match "-Project .*optional") -and ($pilotCommand -match "current Claude project directory") -and ($pilotCommand -match "workspaceConfig\.resolveProjectRoot"))
+Check "C4d pilot command forbids implicit child project directories" (($pilotCommand -match "Do not append") -and ($pilotCommand -match "VERIPILOT_APP_NAME") -and ($pilotCommand -match "child path"))
+Check "C5 static-gate templates require milestone scope" (($pilotCommand -match "static-gate\.js.*--milestone") -and ($builderAgent -match "static-gate\.js.*--milestone"))
+Check "C6 workflow declares external build boundary" (($pilotCommand -match "Build/sign/run is external|external adapter|外部 adapter") -and ($builderAgent -match "external adapter"))
+Check "C6b commands route external adapters through capability registry/runner" (($pilotCommand -match "capability-registry\.js list") -and ($pilotCommand -match "capability-runner\.js"))
 $doctorCommand = Get-Content "commands/veripilot-doctor.md" -Raw
-Check "C6c doctor command checks VeriKit and deveco-cli" (($doctorCommand -match "veripilot-doctor\.js") -and ($doctorCommand -match "verikit-command\.js --doctor") -and ($doctorCommand -match "capability-runner\.js deveco\.cli doctor") -and ($doctorCommand -match "device-list") -and (-not ($doctorCommand -match "harmony\.cli")))
+Check "C6c doctor command checks VeriKit and deveco-cli" (($doctorCommand -match "veripilot-doctor\.js") -and ($doctorCommand -match "verikit-command\.js --doctor") -and ($doctorCommand -match "capability-runner\.js deveco\.cli doctor") -and (-not ($doctorCommand -match "harmony\.cli")))
+Check "C6c2 doctor command writes artifacts under Claude project" (($doctorCommand -match "CLAUDE_PROJECT_DIR") -and ($doctorCommand -match "VeriPilotWorkspace/doctor/artifacts") -and (-not ($doctorCommand -cmatch "workspace/doctor/artifacts")))
+Check "C6c3 doctor command avoids noisy beginner output" ((-not ($doctorCommand -match "Gaps")) -and (-not ($doctorCommand -match "command-line-tools")) -and (-not ($doctorCommand -match "hilog")) -and (-not ($doctorCommand -match "Emulator\.bat")))
+Check "C6c4 doctor command does not prompt about empty devices" ((-not ($doctorCommand -match "device-list|hdc-targets|empty connected-device|connected-device list|no_targets|设备列表为空|启动模拟器|连接设备")))
 $devecoSkill = if (Test-Path "skills/deveco-cli/SKILL.md") { Get-Content "skills/deveco-cli/SKILL.md" -Raw } else { "" }
+$adapterDevecoSkill = if (Test-Path "adapters/deveco-cli/skills/deveco-cli/SKILL.md") { Get-Content "adapters/deveco-cli/skills/deveco-cli/SKILL.md" -Raw } else { "" }
 Check "C6d root deveco-cli skill teaches full DevEco workflow" (($devecoSkill -match "preflight") -and ($devecoSkill -match "emulator-start") -and ($devecoSkill -match "dump-layout") -and ($devecoSkill -match "click-by-layout") -and ($devecoSkill -match "debug signing"))
+Check "C6e root deveco-cli skill separates project root from app metadata" (($devecoSkill -match "workspaceConfig\.resolveProjectRoot") -and ($devecoSkill -match "Do not append") -and ($devecoSkill -match "VERIPILOT_APP_NAME"))
+Check "C6f deveco-cli skills require runtime evidence closure before visual deferral" (($devecoSkill -match "Runtime Evidence Closure") -and ($devecoSkill -match "Do not write.*visual-deferral") -and ($adapterDevecoSkill -match "Runtime Evidence Closure") -and ($adapterDevecoSkill -match "Do not write.*visual-deferral"))
 $settingsFragment = [System.IO.File]::ReadAllText((Resolve-Path "hooks/settings-fragment.json").Path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 Check "C7 settings fragment registers only VeriPilot core hook" ((-not ($settingsFragment.hooks.PSObject.Properties.Name -contains "PreToolUse")) -and ($settingsFragment.hooks.PreCompact.Count -gt 0) -and (($settingsFragment.hooks.PreCompact[0].hooks[0].command) -match "context-metrics\.cjs"))
 Check "C8 setup scripts removed from core" ((-not (Test-Path "setup.ps1")) -and (-not (Test-Path "setup.sh")))
@@ -71,14 +88,29 @@ Check "IRG3 IR command supports reference quality target" (($irCommand -match "-
 Check "IRG4 IR skill prevents config-only blockers" (($irSkill -match "AGC Client ID") -and ($irSkill -match "NeedsClarification") -and ($irCommand -match "API Key"))
 Check "IRG5 IR skill defines delivery format contract" (($irSkill -match "IR Delivery Format Contract") -and ($irSkill -match "Reference Parity Contract") -and ($irSkill -match "Acceptance Checklist Contract"))
 Check "IRG6 IR command requires format parity pass" (($irCommand -match "Format Parity Pass") -and ($irCommand -match "F-xx") -and ($irCommand -match "AC-xx"))
+$pilotQaSource = Get-Content "lib/pilot-qa.js" -Raw
+$pilotAutoSource = Get-Content "lib/pilot-auto.js" -Raw
+$workspaceReadmeSource = Get-Content "lib/workspace-readme.js" -Raw
+Check "IRG7 pilot flow exposes current-req gate commands" (($irSkill -match "/veripilot:pilot approve") -and ($irSkill -match "/veripilot:pilot feedback <") -and (-not ($irSkill -match "/veripilot:pilot approve <req-id>|/veripilot:pilot feedback <req-id>")) -and (-not ($irSkill -match "(^|[^:])/ir (approve|feedback|auto)")))
+Check "IRG8 QA reports use shared current-req pilot commands" (($pilotQaSource -match "formatUserOptions") -and (-not ($pilotQaSource -match 'approve \$\{id\}|feedback \$\{id\}|back \$\{id\}')) -and (-not ($pilotQaSource -match "(^|[^:])/pilot (approve|feedback|back|pause)")))
+Check "IRG9 auto reports use shared current-req pilot commands" (($pilotAutoSource -match "formatUserOptions") -and (-not ($pilotAutoSource -match 'approve \$\{id\}|feedback \$\{id\}|back \$\{id\}')) -and (-not ($pilotAutoSource -match "(^|[^:])/pilot (approve|feedback|back|pause)")))
+Check "IRG10 workspace README keeps next commands on pilot surface" (($workspaceReadmeSource -match 'formatPilotCommand\("<request>"\)') -and ($workspaceReadmeSource -match 'formatPilotCommand\("approve"\)') -and ($workspaceReadmeSource -match 'formatPilotCommand\("back"') -and (-not ($workspaceReadmeSource -match '/veripilot:ir|\$\{reqId\} build_loop')))
 
 # --- 2. scripts --help health ---
 foreach ($s in @("state", "contract-check", "static-gate", "lock", "registry", "golden-eval", "verikit-command", "veripilot-doctor", "pilot-check", "pilot-qa", "pilot-auto", "pilot-review", "pilot-flow", "pilot-evidence", "pilot-trace", "pilot-metrics", "pilot-readiness", "pilot-relations", "pilot-scope", "ir-lifecycle", "ir-coverage", "workspace-readme", "capability-registry", "capability-runner")) {
     node "lib/$s.js" --help *> $null
     Check ("S1 lib/{0}.js --help" -f $s) ($LASTEXITCODE -eq 0)
 }
+node tests/workspace-config-test.js *> $null
+Check "S1b workspace resolver defaults and overrides" ($LASTEXITCODE -eq 0)
+$verikitResolverTest = node tests/verikit-command-test.js
+Check "S1c VeriKit resolver supports Claude plugin scopes" (($LASTEXITCODE -eq 0) -and (($verikitResolverTest | Out-String) -match "verikit-command-test: 3 PASS")) ($verikitResolverTest | Out-String)
+$pilotProtocolTest = node tests/pilot-protocol-test.js
+Check "S1d pilot protocol formats current-req commands and labels" (($LASTEXITCODE -eq 0) -and (($pilotProtocolTest | Out-String) -match "pilot-protocol-test: 4 PASS")) ($pilotProtocolTest | Out-String)
+$pilotProtocolIntegrationTest = node tests/pilot-protocol-integration-test.js
+Check "S1e pilot protocol integrates lifecycle and evidence guards" (($LASTEXITCODE -eq 0) -and (($pilotProtocolIntegrationTest | Out-String) -match "pilot-protocol-integration-test: 3 PASS")) ($pilotProtocolIntegrationTest | Out-String)
 Check "S2 toolchain directory removed from core" (-not (Test-Path "toolchain"))
-Check "S3 capability adapter protocol docs exist" ((Test-Path "docs/adapter-spec.md") -and (Test-Path "schemas/veripilot.capability.v1.schema.json") -and (Test-Path "schemas/veripilot.adapter-doctor.v1.schema.json") -and (Test-Path "schemas/veripilot.adapter-result.v1.schema.json"))
+Check "S3 capability adapter protocol schemas exist without docs directory" ((-not (Test-Path "docs")) -and (Test-Path "schemas/veripilot.capability.v1.schema.json") -and (Test-Path "schemas/veripilot.adapter-doctor.v1.schema.json") -and (Test-Path "schemas/veripilot.adapter-result.v1.schema.json"))
 $verikitDoctorRaw = node lib/verikit-command.js --doctor
 $verikitDoctorExit = $LASTEXITCODE
 $verikitDoctor = $null
@@ -89,7 +121,8 @@ $veripilotDoctorExit = $LASTEXITCODE
 $veripilotDoctor = $null
 try { $veripilotDoctor = $veripilotDoctorRaw | ConvertFrom-Json -ErrorAction Stop } catch {}
 $veripilotDoctorNeedsHelp = ($null -ne $veripilotDoctor) -and ($veripilotDoctor.status -ne "ok")
-Check "S4a veripilot-doctor reports installable dependency gaps" (($null -ne $veripilotDoctor) -and ($veripilotDoctor.schema_version -eq "veripilot.doctor.v1") -and (@("ok", "blocked", "missing") -contains $veripilotDoctor.status) -and ($null -ne $veripilotDoctor.verikit) -and ($null -ne $veripilotDoctor.deveco_cli) -and ((-not $veripilotDoctorNeedsHelp) -or (@($veripilotDoctor.remediation).Count -gt 0))) $veripilotDoctorRaw
+Check "S4a veripilot-doctor reports installable dependency gaps" (($null -ne $veripilotDoctor) -and ($veripilotDoctor.schema_version -eq "veripilot.doctor.v1") -and (@("ok", "blocked", "missing") -contains $veripilotDoctor.status) -and ($null -ne $veripilotDoctor.verikit) -and ($null -ne $veripilotDoctor.deveco_studio) -and ($null -ne $veripilotDoctor.deveco_cli) -and ((-not $veripilotDoctorNeedsHelp) -or (@($veripilotDoctor.remediation).Count -gt 0))) $veripilotDoctorRaw
+Check "S4b veripilot-doctor suggests npm.cmd fallback on Windows" (($null -ne $veripilotDoctor) -and ($veripilotDoctor.deveco_cli.install_hint -match "npm\.cmd"))
 node lib/capability-registry.js validate "adapters/deveco-cli/veripilot.capability.json" *> $null
 Check "S5 deveco-cli adapter manifest validates" ($LASTEXITCODE -eq 0)
 $devecoManifest = Get-Content "adapters/deveco-cli/veripilot.capability.json" -Raw | ConvertFrom-Json
@@ -115,6 +148,7 @@ $devecoPreflightJson = if ($null -ne $devecoPreflight) { $devecoPreflight.adapte
 Check "S7a deveco-cli preflight reports probed capability states without requiring a device" (($devecoPreflightExit -eq 0) -and ($null -ne $devecoPreflightJson) -and ($devecoPreflightJson.schema_version -eq "veripilot.adapter_result.v1") -and ($devecoPreflightJson.status -eq "ok") -and ($null -ne $devecoPreflightJson.preflight) -and ($devecoPreflightJson.preflight.probe_status -eq "probed") -and ($null -ne $devecoPreflightJson.preflight.toolchain.devecocli.status) -and ($null -ne $devecoPreflightJson.preflight.device_targets.status) -and ($devecoPreflightJson.preflight.signing.debug.required -eq $false)) $devecoPreflightRaw
 Remove-Item -Recurse -Force $devecoPreflightArtifacts -ErrorAction SilentlyContinue
 $devecoAdapterSource = Get-Content "adapters/deveco-cli/bin/deveco-cli-adapter.js" -Raw
+Check "S7b deveco-cli preflight does not warn about empty device targets" (-not ($devecoAdapterSource -match "No hdc target is currently connected|runtime evidence needs an emulator"))
 Check "S8 deveco-cli adapter uses devecocli primary path and no hvigor/ohpm direct build" (($devecoAdapterSource -match "devecocli") -and ($devecoAdapterSource -match "--project-path") -and ($devecoAdapterSource -match "docs-catalog") -and ($devecoAdapterSource -match "snapshot_display") -and (-not ($devecoAdapterSource -match "createArkTsScaffold")) -and (-not ($devecoAdapterSource -match "hvigorw")) -and (-not ($devecoAdapterSource -match "ohpm")))
 $builtInAdapterDirs = @(Get-ChildItem "adapters" -Directory | Select-Object -ExpandProperty Name)
 Check "S9 deveco-cli is the only built-in HarmonyOS toolchain adapter" (($builtInAdapterDirs.Count -eq 1) -and ($builtInAdapterDirs[0] -eq "deveco-cli"))
@@ -153,6 +187,7 @@ if (cmd === "build") {
     console.log(JSON.stringify({
       schema_version: "veripilot.adapter_result.v1",
       status: "failed",
+      project,
       tools: [{ name: "fake-tool", version: "1.2.3", api_version: 24 }],
       artifacts: [
         { type: "build_log", path: buildLog, milestone: "M1" },
@@ -165,6 +200,7 @@ if (cmd === "build") {
   console.log(JSON.stringify({
     schema_version: "veripilot.adapter_result.v1",
     status: "ok",
+    project,
     tools: [{ name: "fake-tool", version: "1.2.3", api_version: 24 }],
     artifacts: [{ type: "build_log", path: buildLog, milestone: "M1" }]
   }));
@@ -192,7 +228,7 @@ process.exit(2);
       "output_schema": "veripilot.adapter_doctor.v1"
     },
     "build": {
-      "argv": ["node", "${capability_dir}/bin/fake-adapter.js", "build", "--artifacts", "${artifacts}"],
+      "argv": ["node", "${capability_dir}/bin/fake-adapter.js", "build", "--project", "${project}", "--artifacts", "${artifacts}"],
       "output_schema": "veripilot.adapter_result.v1",
       "evidence": ["build_log"]
     }
@@ -247,6 +283,21 @@ try {
     try { $capRun = $capRunRaw | ConvertFrom-Json -ErrorAction Stop } catch {}
     if ($null -ne $capRun) { try { $capRunStdout = $capRun.stdout | ConvertFrom-Json -ErrorAction Stop } catch {} }
     Check "CAP5 capability runner executes adapter and captures version output" (($capRunExit -eq 0) -and ($null -ne $capRun) -and ($null -ne $capRunStdout) -and ($capRun.exit_code -eq 0) -and ($capRun.adapter_json.schema_version -eq "veripilot.adapter_doctor.v1") -and ($capRunStdout.tools[0].version -eq "1.2.3") -and ($capRunStdout.tools[0].api_version -eq 24)) $capRunRaw
+    $capProject = Join-Path $capRoot "claude-project"
+    New-Item -ItemType Directory -Path $capProject -Force | Out-Null
+    $oldClaudeProjectDirCap = $env:CLAUDE_PROJECT_DIR
+    try {
+        $env:CLAUDE_PROJECT_DIR = $capProject
+        $capRelRaw = node lib/capability-runner.js fake.echo build --artifacts "VeriPilotWorkspace/doctor/artifacts" --json
+        $capRelExit = $LASTEXITCODE
+        $capRel = $null
+        try { $capRel = $capRelRaw | ConvertFrom-Json -ErrorAction Stop } catch {}
+        $expectedRelArtifact = Join-Path $capProject "VeriPilotWorkspace/doctor/artifacts/build.log"
+        Check "CAP5a relative artifacts resolve under Claude project" (($capRelExit -eq 0) -and ($null -ne $capRel) -and (Test-Path $expectedRelArtifact) -and ($capRel.argv -contains (Split-Path $expectedRelArtifact -Parent))) $capRelRaw
+        Check "CAP5b capability runner defaults project to Claude project root" (($capRelExit -eq 0) -and ($null -ne $capRel) -and ($capRel.argv -contains $capProject) -and ($capRel.adapter_json.project -eq $capProject)) $capRelRaw
+    } finally {
+        if ($null -eq $oldClaudeProjectDirCap) { Remove-Item Env:CLAUDE_PROJECT_DIR -ErrorAction SilentlyContinue } else { $env:CLAUDE_PROJECT_DIR = $oldClaudeProjectDirCap }
+    }
     $capReq = Join-Path $capRoot "req"
     $capOut = Join-Path $capRoot "adapter-out"
     New-Item -ItemType Directory -Path $capReq -Force | Out-Null
@@ -279,12 +330,20 @@ try {
 node lib/golden-eval.js --golden tests/golden-mini.json
 Check "G1 golden-mini 10 cases" ($LASTEXITCODE -eq 0)
 
-# --- 4. workspace registry smoke test (workspace/ is runtime-generated
-#         and gitignored: on a fresh clone it is absent -> SKIP) ---
-if (Test-Path "workspace") {
-    node lib/registry.js list *> $null
-    Check "W1 registry readable" ($LASTEXITCODE -eq 0)
-} else { Write-Output "SKIP  W1 registry (no workspace yet)" }
+# --- 4. workspace registry smoke test (VeriPilotWorkspace is runtime-generated) ---
+$wtmp = Join-Path $env:TEMP ("wsdefault-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path $wtmp -Force | Out-Null
+$oldClaudeProjectDirW1 = $env:CLAUDE_PROJECT_DIR
+try {
+    $env:CLAUDE_PROJECT_DIR = $wtmp
+    node lib/registry.js init *> $null
+    $w1Exit = $LASTEXITCODE
+    $w1Registry = Join-Path $wtmp "VeriPilotWorkspace/registry.json"
+    Check "W1 registry default uses VeriPilotWorkspace in Claude project dir" (($w1Exit -eq 0) -and (Test-Path $w1Registry))
+} finally {
+    if ($null -eq $oldClaudeProjectDirW1) { Remove-Item Env:CLAUDE_PROJECT_DIR -ErrorAction SilentlyContinue } else { $env:CLAUDE_PROJECT_DIR = $oldClaudeProjectDirW1 }
+    Remove-Item -Recurse -Force $wtmp
+}
 
 # --- 5. state-machine re-entry unit tests (temp dir) ---
 $tmp = Join-Path $env:TEMP ("fwtest-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
@@ -347,7 +406,7 @@ Remove-Item -Recurse -Force $readmeAutoTmp
 
 # --- 5a. empty workspace registry should be a clean first-run state ---
 $regtmp = Join-Path $env:TEMP ("regtest-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
-$regws = Join-Path $regtmp "workspace"
+$regws = Join-Path $regtmp "VeriPilotWorkspace"
 node lib/registry.js init --workspace $regws *> $null
 $regInitExit = $LASTEXITCODE
 $regList = node lib/registry.js list --workspace $regws
@@ -399,8 +458,18 @@ v0.1 initial draft.
 node lib/ir-lifecycle.js init $irtmp --status draft --source "flower app" *> $null
 node lib/ir-lifecycle.js status $irtmp *> $null
 Check "IR1 draft IR is not plan-ready" ($LASTEXITCODE -ne 0)
+node lib/state.js init $irtmp irtest R3 dummy-project *> $null
 node lib/ir-lifecycle.js confirm $irtmp *> $null
-Check "IR2 confirmed IR passes lifecycle check" ($LASTEXITCODE -eq 0)
+Check "IR2 non-auto IR confirm requires explicit approve command" ($LASTEXITCODE -ne 0)
+node lib/ir-lifecycle.js confirm $irtmp --approval-command "/veripilot:pilot flower app" *> $null
+Check "IR2a repeated base command is not IR approval" ($LASTEXITCODE -ne 0)
+node lib/state.js advance $irtmp S2 running *> $null
+Check "IR2b state cannot enter plan_loop before explicit IR approval" ($LASTEXITCODE -ne 0)
+$irApproveCommand = "/veripilot:pilot approve"
+node lib/ir-lifecycle.js confirm $irtmp --approval-command $irApproveCommand *> $null
+Check "IR2c explicit approved IR passes lifecycle check" ($LASTEXITCODE -eq 0)
+node lib/state.js advance $irtmp S2 running *> $null
+Check "IR2d state can enter plan_loop after explicit IR approval" ($LASTEXITCODE -eq 0)
 $irReadyNoReviewRaw = node lib/pilot-readiness.js $irtmp --phase plan --json
 $irReadyNoReviewExit = $LASTEXITCODE
 $irReadyNoReview = $irReadyNoReviewRaw | ConvertFrom-Json
@@ -417,11 +486,18 @@ Check "IR5 drift updates ir-state to needs_review" ($irst.confirmation_status -e
 node lib/pilot-readiness.js $irtmp --phase plan --json *> $null
 Check "IR6 plan readiness blocks unreviewed IR drift" ($LASTEXITCODE -ne 0)
 node lib/ir-lifecycle.js confirm $irtmp --auto *> $null
-node lib/pilot-readiness.js $irtmp --phase plan --json *> $null
-Check "IR7 auto-confirmed drift still needs fresh machine review" ($LASTEXITCODE -ne 0)
-$irDriftReviewPass = ApproveReviewLoop $irtmp "IR_generation_loop" "drift"
-node lib/pilot-readiness.js $irtmp --phase plan --json *> $null
-Check "IR8 auto-confirmed and re-reviewed IR can enter plan_loop" (($irDriftReviewPass -eq $true) -and ($LASTEXITCODE -eq 0))
+Check "IR7 interactive IR cannot auto-confirm without auto mode" ($LASTEXITCODE -ne 0)
+$irAutoTmp = Join-Path $env:TEMP ("irautotest-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path $irAutoTmp -Force | Out-Null
+Copy-Item "$irtmp/IR.md" "$irAutoTmp/IR.md"
+node lib/ir-lifecycle.js init $irAutoTmp --status draft --source "flower app" --mode auto *> $null
+node lib/ir-lifecycle.js confirm $irAutoTmp --auto *> $null
+node lib/pilot-readiness.js $irAutoTmp --phase plan --json *> $null
+Check "IR8 auto-confirmed IR still needs machine review" ($LASTEXITCODE -ne 0)
+$irAutoReviewPass = ApproveReviewLoop $irAutoTmp "IR_generation_loop"
+node lib/pilot-readiness.js $irAutoTmp --phase plan --json *> $null
+Check "IR8b auto-confirmed and reviewed IR can enter plan_loop" (($irAutoReviewPass -eq $true) -and ($LASTEXITCODE -eq 0))
+Remove-Item -Recurse -Force $irAutoTmp
 
 $granTmp = Join-Path $env:TEMP ("granchoice-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory -Path $granTmp -Force | Out-Null
@@ -665,9 +741,7 @@ node lib/pilot-qa.js $ptmp --project $ptmp --milestone M1 --write *> $null
 $failedBuildReport = Get-Content "$ptmp/qa-report.md" -Raw
 Check "P6a pilot-qa rejects failed build logs as build evidence" (($LASTEXITCODE -ne 0) -and ($failedBuildReport -match "invalid_build_log") -and ($failedBuildReport -match "build_log: missing"))
 node lib/pilot-evidence.js skill-call $ptmp --milestone M0 --subtask "IR-generation" --agent claude --phase ir_generation_loop --skill ir-generation --reason "legacy M0 test" --input "x" --output "IR.md" *> $null
-node lib/pilot-qa.js $ptmp --project $ptmp --milestone M1 --write *> $null
-$legacyM0Report = Get-Content "$ptmp/qa-report.md" -Raw
-Check "P6a2 pilot-qa rejects legacy M0 skill-call milestone" (($LASTEXITCODE -ne 0) -and ($legacyM0Report -match "invalid_skill_call_milestones") -and ($legacyM0Report -match "GATE-IR"))
+Check "P6a2 pilot-evidence rejects legacy M0 skill-call milestone before QA" (($LASTEXITCODE -ne 0) -and (-not (Test-Path "$ptmp/artifacts/skill-calls.jsonl")))
 Remove-Item "$ptmp/artifacts/skill-calls.jsonl" -ErrorAction SilentlyContinue
 Remove-Item "$ptmp/artifacts/m1-build.log" -ErrorAction SilentlyContinue
 "fake preview png screenshot evidence" | Out-File "$ptmp/artifacts/m1-preview-screenshot.png" -Encoding utf8
@@ -698,14 +772,47 @@ $previewReport = Get-Content "$ptmp/qa-report.md" -Raw
 Check "P6c pilot-qa rejects preview-only visual evidence" (($LASTEXITCODE -ne 0) -and ($previewReport -match "Decision: rejected") -and ($previewReport -match "app_screenshot: missing"))
 Remove-Item "$ptmp/artifacts/m1-preview-screenshot.png"
 node lib/pilot-evidence.js visual-deferral $ptmp --milestone M1 --mode final --text "user chose final manual DevEco Studio visual acceptance" *> $null
+$runtimeAvailablePreflight = @{
+    schema_version = "veripilot.capability_call.v1"
+    generated_at = "2026-06-30T00:00:00.000Z"
+    milestone = "M1"
+    phase = "qa_loop"
+    capability = "deveco.cli"
+    command = "preflight"
+    status = "ok"
+    exit_code = 0
+    adapter_status = "ok"
+    adapter_summary = @{
+        toolchain = @{
+            devecocli = @{ status = "available" }
+            hdc = @{ status = "available" }
+            emulator_tool = @{ status = "available" }
+        }
+        device_targets = @{ status = "no_targets"; targets = @() }
+        emulators = @{
+            status = "available"
+            instances = @(
+                "Name               Status   Serial  Device Type  OS Version",
+                "-----------------  -------  ------  -----------  -------------------",
+                "Veripilot Pura 90  stopped  -       phone        HarmonyOS 6.1.1(24)"
+            )
+        }
+    }
+} | ConvertTo-Json -Depth 8 -Compress
+Remove-Item "$ptmp/artifacts/milestone-m1-human-confirmation.md" -ErrorAction SilentlyContinue
+Add-Content "$ptmp/artifacts/capability-calls.jsonl" $runtimeAvailablePreflight
+node lib/pilot-qa.js $ptmp --project $ptmp --milestone M1 --write *> $null
+$visualDeferredWithoutRuntimeAttemptReport = Get-Content "$ptmp/qa-report.md" -Raw
+Check "P6d pilot-qa rejects visual deferral when DevEco runtime path is available but untried" (($LASTEXITCODE -ne 0) -and ($visualDeferredWithoutRuntimeAttemptReport -match "Decision: rejected") -and ($visualDeferredWithoutRuntimeAttemptReport -match "runtime evidence attempt"))
+node lib/pilot-evidence.js capability-call $ptmp --milestone M1 --capability deveco.cli --command screenshot --phase qa_loop --status failed --exit-code 1 --project $ptmp --artifacts "screenshot.log" *> $null
 node lib/pilot-qa.js $ptmp --project $ptmp --milestone M1 --write *> $null
 $visualDeferredReport = Get-Content "$ptmp/qa-report.md" -Raw
 $visualDeferredState = Get-Content "$ptmp/pilot-state.json" -Raw | ConvertFrom-Json
-Check "P6d pilot-qa allows explicit final manual visual deferral" (($LASTEXITCODE -eq 0) -and ($visualDeferredReport -match "Decision: visual_deferred") -and ($visualDeferredState.gate_status -eq "ready_to_advance_with_visual_debt") -and ($visualDeferredState.milestones.M1.status -eq "accepted") -and ($visualDeferredState.visual_acceptance_debt.status -eq "deferred_to_final_manual_acceptance"))
-Remove-Item "$ptmp/artifacts/milestone-m1-human-confirmation.md"
+Check "P6e pilot-qa allows visual deferral after runtime evidence attempt" (($LASTEXITCODE -eq 0) -and ($visualDeferredReport -match "Decision: visual_deferred") -and ($visualDeferredState.gate_status -eq "ready_to_advance_with_visual_debt") -and ($visualDeferredState.milestones.M1.status -eq "accepted") -and ($visualDeferredState.visual_acceptance_debt.status -eq "deferred_to_final_manual_acceptance"))
+Remove-Item "$ptmp/artifacts/milestone-m1-human-confirmation.md" -ErrorAction SilentlyContinue
 node lib/pilot-qa.js $ptmp --project $ptmp --milestone M1 --write *> $null
 $visualDeferredNoHumanReport = Get-Content "$ptmp/qa-report.md" -Raw
-Check "P6e pilot-qa keeps visual deferral stable after auto run ends" (($LASTEXITCODE -eq 0) -and ($visualDeferredNoHumanReport -match "Decision: visual_deferred") -and ($visualDeferredNoHumanReport -match "covered by explicit visual_deferral"))
+Check "P6f pilot-qa keeps visual deferral stable after runtime attempt and auto run ends" (($LASTEXITCODE -eq 0) -and ($visualDeferredNoHumanReport -match "Decision: visual_deferred") -and ($visualDeferredNoHumanReport -match "covered by explicit visual_deferral"))
 node lib/pilot-evidence.js human-confirmation $ptmp --milestone M1 --action approve --text "user approved plan and QA gate" *> $null
 node lib/pilot-evidence.js screenshot $ptmp --milestone M1 --source "$ptmp/source-screen.png" *> $null
 node lib/pilot-qa.js $ptmp --project $ptmp --milestone M1 --write *> $null
@@ -1050,6 +1157,19 @@ none
 "@ | Out-File "$permTmp/entry/src/main/module.json5" -Encoding utf8
 node lib/static-gate.js $permTmp --project $permTmp *> $null
 Check "P10a static-gate rejects module permissions not declared in PRD" ($LASTEXITCODE -ne 0)
+"{ `"module`": {} }" | Out-File "$permTmp/entry/src/main/module.json5" -Encoding utf8
+New-Item -ItemType Directory -Path "$permTmp/VeriPilotWorkspace/old" -Force | Out-Null
+@"
+{
+  "module": {
+    "requestPermissions": [
+      { "name": "ohos.permission.INTERNET" }
+    ]
+  }
+}
+"@ | Out-File "$permTmp/VeriPilotWorkspace/old/module.json5" -Encoding utf8
+node lib/static-gate.js $permTmp --project $permTmp *> $null
+Check "P10a1 static-gate ignores VeriPilotWorkspace artifacts" ($LASTEXITCODE -eq 0)
 Remove-Item -Recurse -Force $permTmp
 @"
 # Pilot Plan
@@ -1378,6 +1498,47 @@ $hookAllow = (($hookOutRaw | Out-String).Trim()) | ConvertFrom-Json
 $hookState = Get-Content "$hookReq/pilot-state.json" -Raw | ConvertFrom-Json
 $hookMetrics = Get-Content "$hookReq/artifacts/runtime-metrics.jsonl" -Raw
 Check "P20e context metrics hook records PreCompact token count" (($hookExit -eq 0) -and ($hookAllow.continue -eq $true) -and ($hookState.runtime_metrics.context_compression.count -eq 1) -and ($hookState.runtime_metrics.context_compression.last_window_tokens -eq 4567) -and ($hookMetrics -match '"token_field":"usage.total_tokens"'))
+$hookProject = Join-Path $env:TEMP ("metricproject-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path $hookProject -Force | Out-Null
+$oldClaudeProjectDirP20f = $env:CLAUDE_PROJECT_DIR
+$oldVeriPilotReqDirP20f = $env:VERIPILOT_REQ_DIR
+$oldVeriPilotWorkspaceRootP20f = $env:VERIPILOT_WORKSPACE_ROOT
+try {
+    $env:CLAUDE_PROJECT_DIR = $hookProject
+    Remove-Item Env:VERIPILOT_REQ_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:VERIPILOT_WORKSPACE_ROOT -ErrorAction SilentlyContinue
+    $hookDefaultPayload = @{ hook_event_name = "PreCompact"; session_id = "sess-default"; usage = @{ total_tokens = 9876 } } | ConvertTo-Json -Depth 6
+    $hookDefaultOutRaw = $hookDefaultPayload | node hooks/context-metrics.cjs
+    $hookDefaultExit = $LASTEXITCODE
+} finally {
+    if ($null -eq $oldClaudeProjectDirP20f) { Remove-Item Env:CLAUDE_PROJECT_DIR -ErrorAction SilentlyContinue } else { $env:CLAUDE_PROJECT_DIR = $oldClaudeProjectDirP20f }
+    if ($null -eq $oldVeriPilotReqDirP20f) { Remove-Item Env:VERIPILOT_REQ_DIR -ErrorAction SilentlyContinue } else { $env:VERIPILOT_REQ_DIR = $oldVeriPilotReqDirP20f }
+    if ($null -eq $oldVeriPilotWorkspaceRootP20f) { Remove-Item Env:VERIPILOT_WORKSPACE_ROOT -ErrorAction SilentlyContinue } else { $env:VERIPILOT_WORKSPACE_ROOT = $oldVeriPilotWorkspaceRootP20f }
+}
+$hookDefaultAllow = (($hookDefaultOutRaw | Out-String).Trim()) | ConvertFrom-Json
+$hookDefaultWorkspace = Join-Path $hookProject "VeriPilotWorkspace"
+$hookDefaultMetrics = Join-Path $hookDefaultWorkspace "runtime-metrics.jsonl"
+Check "P20f context metrics hook does not create VeriPilotWorkspace before first use" (($hookDefaultExit -eq 0) -and ($hookDefaultAllow.continue -eq $true) -and (-not (Test-Path $hookDefaultWorkspace)) -and (-not (Test-Path $hookDefaultMetrics)))
+New-Item -ItemType Directory -Path $hookDefaultWorkspace -Force | Out-Null
+$oldClaudeProjectDirP20g = $env:CLAUDE_PROJECT_DIR
+$oldVeriPilotReqDirP20g = $env:VERIPILOT_REQ_DIR
+$oldVeriPilotWorkspaceRootP20g = $env:VERIPILOT_WORKSPACE_ROOT
+try {
+    $env:CLAUDE_PROJECT_DIR = $hookProject
+    Remove-Item Env:VERIPILOT_REQ_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:VERIPILOT_WORKSPACE_ROOT -ErrorAction SilentlyContinue
+    $hookExistingPayload = @{ hook_event_name = "PreCompact"; session_id = "sess-existing"; usage = @{ total_tokens = 6789 } } | ConvertTo-Json -Depth 6
+    $hookExistingOutRaw = $hookExistingPayload | node hooks/context-metrics.cjs
+    $hookExistingExit = $LASTEXITCODE
+} finally {
+    if ($null -eq $oldClaudeProjectDirP20g) { Remove-Item Env:CLAUDE_PROJECT_DIR -ErrorAction SilentlyContinue } else { $env:CLAUDE_PROJECT_DIR = $oldClaudeProjectDirP20g }
+    if ($null -eq $oldVeriPilotReqDirP20g) { Remove-Item Env:VERIPILOT_REQ_DIR -ErrorAction SilentlyContinue } else { $env:VERIPILOT_REQ_DIR = $oldVeriPilotReqDirP20g }
+    if ($null -eq $oldVeriPilotWorkspaceRootP20g) { Remove-Item Env:VERIPILOT_WORKSPACE_ROOT -ErrorAction SilentlyContinue } else { $env:VERIPILOT_WORKSPACE_ROOT = $oldVeriPilotWorkspaceRootP20g }
+}
+$hookExistingAllow = (($hookExistingOutRaw | Out-String).Trim()) | ConvertFrom-Json
+$hookExistingMetricsText = if (Test-Path $hookDefaultMetrics) { Get-Content $hookDefaultMetrics -Raw } else { "" }
+Check "P20g context metrics hook records workspace metrics after VeriPilotWorkspace exists" (($hookExistingExit -eq 0) -and ($hookExistingAllow.continue -eq $true) -and (Test-Path $hookDefaultMetrics) -and ($hookExistingMetricsText -match '"session_id":"sess-existing"'))
+Remove-Item -Recurse -Force $hookProject
 Remove-Item -Recurse -Force $hookWs
 Remove-Item -Recurse -Force $pdep
 

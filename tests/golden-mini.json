@@ -1,5 +1,5 @@
 {
-  "description": "选型召回回归金标（mini，10 例，源自 workspace/20260611-b-validation 实测）。断言: 期望 Kit 必须出现在召回 top-5（召回层职责=保证候选可达，top-1 精度由 LLM 终选层负责）。expect_recipe 为可选断言（命中的 validated recipe id）。",
+  "description": "选型召回回归金标（mini，10 例，源自 VeriPilotWorkspace/20260611-b-validation 实测）。断言: 期望 Kit 必须出现在召回 top-5（召回层职责=保证候选可达，top-1 精度由 LLM 终选层负责）。expect_recipe 为可选断言（命中的 validated recipe id）。",
   "top_k": 5,
   "cases": [
     { "id": "T0", "task": "做一个待办事项功能，重启后还能读到之前保存的待办项", "expect_in_topk": ["arkdata"], "expect_recipe": "local-persistence" },

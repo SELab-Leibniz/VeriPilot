@@ -1,6 +1,6 @@
 ---
 name: pilot
-skill_trace_rule: "Whenever /pilot or delegated agents actually use a Skill, record node lib/pilot-evidence.js skill-call with --milestone, --sr, --subtask, --turn-id/turn-index, --agent, --phase, --skill, --reason, --input, --output. One record per actual Skill invocation; do not fabricate records for turns without Skills."
+skill_trace_rule: "Whenever /veripilot:pilot or delegated agents actually use a Skill, record node lib/pilot-evidence.js skill-call with --milestone GATE-IR or Mx, --sr, --subtask, --turn-id/turn-index, --agent, --phase, --skill, --reason, --input, --output. One record per actual Skill invocation; do not fabricate records for turns without Skills. PLAN/SELECTION/CONTRACT are phase/loop concepts, not milestone labels."
 description: Collaborative VeriPilot workflow: IR, PilotPlan, relations.json, machine review, Kit dispatch trace, PRD contract, scoped implementation, QA/evidence status. Build/run is external.
 ---
 
@@ -9,14 +9,72 @@ description: Collaborative VeriPilot workflow: IR, PilotPlan, relations.json, ma
 `/veripilot:pilot` 是协同工作流入口。它让用户审 `PilotPlan.md`，让机器使用
 `relations.json`、`pilot-state.json`、review notes 和 trace 做一致性检查。
 
+## Project 路径
+
+- `-Project <path>` is optional. It is an explicit override for advanced users.
+- If `-Project` is omitted, use `workspaceConfig.resolveProjectRoot()`, which
+  defaults to the current Claude project directory.
+- If the resolved directory is an existing HarmonyOS project, use it as the
+  target project.
+- If the resolved directory is empty, continue through the external project
+  adapter path, such as `deveco.cli create`, instead of asking the user to pass
+  `-Project`.
+- For project creation, pass the resolved directory itself as `--project`.
+  Do not append `<req-id>`, app name, feature name, or a slug such as
+  `todolist` to make a child project directory. Use `VERIPILOT_APP_NAME` or
+  adapter-specific metadata for the app name.
+- If the resolved directory is non-empty but not a HarmonyOS project, ask the
+  user to open Claude Code in the correct project directory or configure an
+  explicit project root.
+
 ## 子命令
 
-- `resume <req-id>`: 从 `workspace/<req-id>/pilot-state.json` 恢复。
-- `status <req-id>`: 展示 loop、milestone、review、trace 和缺口。
-- `approve <req-id>`: 批准当前 gate。
-- `feedback <req-id> <文本>`: 对当前 loop 产物给反馈。
-- `back <req-id> <loop>`: 回到指定 loop。
-- `pause <req-id>`: 暂停。
+- `resume [<req-id>]`: 恢复当前 req；带 `<req-id>` 时恢复指定历史 req。
+- `status [<req-id>]`: 展示当前 req 的 loop、milestone、review、trace 和缺口。
+- `approve [<req-id>]`: 批准当前 gate；`<req-id>` 仅用于消歧或兼容旧提示。
+- `feedback [<req-id>] <文本>`: 对当前 loop 产物给反馈。
+- `back [<req-id>] <loop>`: 回到指定 loop。
+- `pause [<req-id>]`: 暂停当前 req。
+
+## User-facing command surface
+
+When a gate is reached through `/veripilot:pilot`, show only fully qualified
+`/veripilot:pilot ...` commands in the next allowed actions. Do not present
+bare `/pilot`, bare `/ir`, or `/veripilot:ir` commands as the user-facing
+continuation path.
+
+Default user-facing commands omit `<req-id>` because `/veripilot:pilot` is a
+single-current-request workflow. Show:
+
+```text
+/veripilot:pilot approve
+/veripilot:pilot feedback <修改意见>
+/veripilot:pilot status
+```
+
+Only show `<req-id>` when the user is explicitly operating on a non-current
+history item or the current request cannot be resolved.
+
+## Human gate protocol
+
+In non-auto mode, never infer approval from a repeated base command, a repeated
+natural-language request, silence, "continue", or "go on". Only the explicit
+subcommand `/veripilot:pilot approve` approves the current user gate.
+A legacy approve form with an explicit request id after `approve` remains
+accepted only for compatibility or disambiguating non-current history.
+
+For the IR gate, the approve subcommand must call:
+
+```powershell
+node lib/ir-lifecycle.js confirm VeriPilotWorkspace/<req-id> --approval-command "/veripilot:pilot approve"
+```
+
+If `/veripilot:pilot <original request>` is invoked again while the IR gate is
+awaiting the user, redisplay the same IR gate and next allowed actions; do not
+run `ir-lifecycle.js confirm` and do not advance `state.js` to `S2`.
+
+When `/veripilot:pilot --auto <request>` is used, initialize IR state with
+`--mode auto` before calling `ir-lifecycle.js confirm ... --auto`.
 
 ## Loops
 
@@ -30,7 +88,7 @@ description: Collaborative VeriPilot workflow: IR, PilotPlan, relations.json, ma
 Build-loop executor turns must be recorded separately from Skill calls:
 
 ```powershell
-node lib/pilot-evidence.js agent-call workspace/<req-id> --milestone M1 --sr SR-1 --subtask "SR-1 build" --turn-id "<turn>" --turn-index 1 --agent harmony-app-builder --phase build_loop --reason "<scoped implementation summary>" --input "<SR/PRD rows>" --output "<files/status>"
+node lib/pilot-evidence.js agent-call VeriPilotWorkspace/<req-id> --milestone M1 --sr SR-1 --subtask "SR-1 build" --turn-id "<turn>" --turn-index 1 --agent harmony-app-builder --phase build_loop --reason "<scoped implementation summary>" --input "<SR/PRD rows>" --output "<files/status>"
 ```
 
 ## Required Deterministic Checks
@@ -38,20 +96,31 @@ node lib/pilot-evidence.js agent-call workspace/<req-id> --milestone M1 --sr SR-
 Use these scripts instead of ad hoc reasoning:
 
 ```powershell
-node lib/pilot-review.js start workspace/<req-id> --loop <loop> --trigger initial --limit 3
-node lib/pilot-review.js check workspace/<req-id> --loop <loop>
-node lib/pilot-relations.js validate workspace/<req-id> --write-state
-node lib/pilot-readiness.js workspace/<req-id> --phase <plan|selection|contract|build|qa> --milestone <Mx> --project <Project>
-node lib/pilot-flow.js enter-build workspace/<req-id> --milestone <Mx> --write
-node lib/pilot-scope.js workspace/<req-id> --project <Project> --milestone <Mx> --write
-node lib/static-gate.js workspace/<req-id> --project <Project> --milestone <Mx>
-node lib/pilot-qa.js workspace/<req-id> --project <Project> --milestone <Mx> --write
-node lib/pilot-trace.js workspace/<req-id> --milestone <Mx>
-node lib/workspace-readme.js update workspace/<req-id> --milestone <Mx>
+node lib/pilot-review.js start VeriPilotWorkspace/<req-id> --loop <loop> --trigger initial --limit 3
+node lib/pilot-review.js check VeriPilotWorkspace/<req-id> --loop <loop>
+node lib/pilot-relations.js validate VeriPilotWorkspace/<req-id> --write-state
+node lib/pilot-readiness.js VeriPilotWorkspace/<req-id> --phase <plan|selection|contract|build|qa> --milestone <Mx> --project <Project>
+node lib/pilot-flow.js enter-build VeriPilotWorkspace/<req-id> --milestone <Mx> --write
+node lib/pilot-scope.js VeriPilotWorkspace/<req-id> --project <Project> --milestone <Mx> --write
+node lib/static-gate.js VeriPilotWorkspace/<req-id> --project <Project> --milestone <Mx>
+node lib/pilot-qa.js VeriPilotWorkspace/<req-id> --project <Project> --milestone <Mx> --write
+node lib/pilot-trace.js VeriPilotWorkspace/<req-id> --milestone <Mx>
+node lib/workspace-readme.js update VeriPilotWorkspace/<req-id> --milestone <Mx>
 ```
 
 Only `requires` is a hard dependency. `sequenced_after`, `validates_after`,
 `shares_component`, and `related_to` are soft planning/risk edges.
+
+## Protocol Vocabulary
+
+- req context: current request by default; `<req-id>` is optional compatibility.
+- loop/phase: `IR_generation_loop`, `plan_loop`, `selection_loop`,
+  `contract_loop`, `build_loop`, `qa_loop`.
+- milestone: `GATE-IR` before real milestones exist, otherwise `M1`, `M2`, ...
+- invalid milestone labels: `PLAN`, `SELECTION`, `CONTRACT`, `M0`, or loop
+  names. Put loop concepts in `--phase`, never in `--milestone`.
+- evidence class: artifact type such as `stage_task_summary`, `app_screenshot`,
+  `test_results`, `human_confirmation_answers`, `skill_calls`, `agent_calls`.
 
 ## Granularity Gate
 
@@ -80,7 +149,7 @@ The user-facing question must name milestone grouping explicitly, for example:
 Record the decision:
 
 ```powershell
-node lib/pilot-evidence.js granularity-choice workspace/<req-id> --mode user --selected normal --recommended normal --reason "<user choice or summary>"
+node lib/pilot-evidence.js granularity-choice VeriPilotWorkspace/<req-id> --mode user --selected normal --recommended normal --reason "<user choice or summary>"
 ```
 
 In `--auto`, record the recommended choice with `--mode auto`. Selection
@@ -103,8 +172,8 @@ If a matching adapter is available, run it through the declared manifest command
 instead of hand-written toolchain calls:
 
 ```powershell
-node lib/capability-runner.js deveco.cli preflight --project <Project> --req-dir workspace/<req-id> --artifacts workspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
-node lib/capability-runner.js <capability-id> <command> --project <Project> --req-dir workspace/<req-id> --artifacts workspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli preflight --project <Project> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js <capability-id> <command> --project <Project> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
 
 With `--req-dir`, the runner records `artifacts/capability-calls.jsonl`; QA uses
@@ -126,17 +195,22 @@ API versions, and artifact paths. If no adapter is available, require an
 external adapter to produce artifacts, then archive them manually:
 
 ```powershell
-node lib/pilot-evidence.js copy workspace/<req-id> --type build_log --source <build.log> --milestone M1
-node lib/pilot-evidence.js copy workspace/<req-id> --type hap_artifact --source <entry-default-unsigned.hap> --milestone M1
-node lib/pilot-evidence.js copy workspace/<req-id> --type verify_output --source <verify.log> --milestone M1
-node lib/pilot-evidence.js screenshot workspace/<req-id> --milestone M1 --source <screenshot.png>
-node lib/pilot-evidence.js test-result workspace/<req-id> --milestone M1 --source <test.log>
-node lib/pilot-evidence.js visual-deferral workspace/<req-id> --milestone M1 --mode final --text "<reason>"
+node lib/pilot-evidence.js copy VeriPilotWorkspace/<req-id> --type build_log --source <build.log> --milestone M1
+node lib/pilot-evidence.js copy VeriPilotWorkspace/<req-id> --type hap_artifact --source <entry-default-unsigned.hap> --milestone M1
+node lib/pilot-evidence.js copy VeriPilotWorkspace/<req-id> --type verify_output --source <verify.log> --milestone M1
+node lib/pilot-evidence.js screenshot VeriPilotWorkspace/<req-id> --milestone M1 --source <screenshot.png>
+node lib/pilot-evidence.js test-result VeriPilotWorkspace/<req-id> --milestone M1 --source <test.log>
+node lib/pilot-evidence.js visual-deferral VeriPilotWorkspace/<req-id> --milestone M1 --mode final --text "<reason>"
 ```
 
-If a project path is missing or empty, stop and ask for an existing project or
-look for an installed project adapter. If none is available, ask the user for an
-external project adapter. Do not generate project templates in this repo.
+If a project path is missing, resolve it through `workspaceConfig.resolveProjectRoot()`.
+If the resolved directory is empty, look for an installed project adapter such as
+`deveco.cli` and use the declared adapter command to create the project. If no
+project adapter is available, ask the user to install or provide one. Do not
+generate project templates directly in this repo. The adapter `--project`
+argument must be the resolved project root itself; never synthesize
+`<project-root>/<req-id>`, `<project-root>/<app-name>`, or another child path
+unless the user explicitly supplied that full path as `-Project`.
 
 ## Gate Output
 

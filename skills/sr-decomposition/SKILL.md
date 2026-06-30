@@ -63,7 +63,7 @@ reason: ...
 Also write the machine-checkable choice artifact before selection_loop:
 
 ```powershell
-node lib/pilot-evidence.js granularity-choice workspace/<req-id> --mode auto --selected normal --recommended normal --reason "..."
+node lib/pilot-evidence.js granularity-choice VeriPilotWorkspace/<req-id> --mode auto --selected normal --recommended normal --reason "..."
 ```
 
 For non-auto mode, use `--mode user` after the user chooses one of the three
@@ -92,7 +92,7 @@ mismatched artifact as a blocker.
 ```
 
 文末附两段：**非功能约束**（性能/离线/安全要求）、**范围外声明**（明确这次不做什么）。
-文末还应附一段 **拆解与排序说明**，总结 SR 拆解原则、milestone 粒度选择、依赖关系、相关性、包含关系和优先级排序理由，供 `/pilot` 生成 `PilotPlan.md` 和 `relations.json` 时直接继承。
+文末还应附一段 **拆解与排序说明**，总结 SR 拆解原则、milestone 粒度选择、依赖关系、相关性、包含关系和优先级排序理由，供 `/veripilot:pilot` 生成 `PilotPlan.md` 和 `relations.json` 时直接继承。
 
 关系术语必须精确：
 

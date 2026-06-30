@@ -1,5 +1,6 @@
 {
   "name": "veripilot-local",
+  "description": "VeriPilot marketplace for the HarmonyOS/ArkTS Claude Code workflow plugin.",
   "owner": {
     "name": "VeriPilot contributors"
   },
