@@ -123,7 +123,7 @@ devecocli --version
 ```text
 /veripilot:pilot "一句话需求或者需求文档路径"
 /veripilot:pilot approve
-/veripilot:pilot "用户反馈"
+/veripilot:pilot feedback "用户反馈"
 /veripilot:veripilot-doctor
 ```
 
@@ -269,7 +269,7 @@ The beginner command surface is intentionally small:
 ```text
 /veripilot:pilot "<one-sentence request or requirement file path>"
 /veripilot:pilot approve
-/veripilot:pilot "<your feedback>"
+/veripilot:pilot feedback "<your feedback>"
 /veripilot:veripilot-doctor
 ```
 
