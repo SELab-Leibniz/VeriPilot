@@ -32,7 +32,7 @@ VeriPilot 是一个 Claude Code 插件，帮助你把 ArkTS App 需求拆成可�
 3. DevEco Studio
 4. DevEco CLI
 5. VeriKit
-6. 一个已有或准备创建的 HarmonyOS 项目目录
+6. 一个已经创建好的 HarmonyOS 项目目录
 
 ### 安装 DevEco Studio
 
@@ -45,6 +45,10 @@ VeriPilot 是一个 Claude Code 插件，帮助你把 ArkTS App 需求拆成可�
 在系统终端里运行：
 
 ```sh
+# 查看原有的源，方便后面恢复源
+npm config get registry
+# 设置npm官方源
+npm config set registry https://registry.npmjs.org/
 npm install -g @deveco/deveco-cli@latest
 devecocli --version
 ```
@@ -52,6 +56,10 @@ devecocli --version
 Windows PowerShell 如果提示 `npm.ps1` 找不到 `npm-cli.js`，请改用：
 
 ```powershell
+# 查看原有的源，方便后面恢复源
+npm.cmd config get registry
+# 设置npm官方源
+npm.cmd config set registry https://registry.npmjs.org/
 npm.cmd install -g @deveco/deveco-cli@latest
 devecocli --version
 ```
@@ -103,18 +111,19 @@ devecocli --version
 
 ### 跑第一个需求
 
-在 Claude Code 中打开你的 HarmonyOS 项目目录，或者打开一个准备用来创建项目的空目录。
+先用 DevEco Studio 或 DevEco CLI 创建好 HarmonyOS 项目。
+然后在 Claude Code 中打开这个 HarmonyOS 项目目录。
 
 然后运行：
 
 ```text
-/veripilot:pilot "请从空文件夹创建一个待办 App，包含增加和删除任务功能"
+/veripilot:pilot "请实现一个待办功能，包含增加和删除任务"
 ```
 
 默认情况下，VeriPilot 会把 Claude Code 当前打开的目录当作 HarmonyOS 项目目录。
 
-如果当前目录是空目录，VeriPilot 会尝试通过已安装的 DevEco CLI adapter 进入项目创建流程。
-如果当前目录已经是 HarmonyOS 项目，VeriPilot 会在这个项目里逐步完成需求。
+DevEco CLI 创建项目要求目标目录为空，而 Claude Code 启动后会生成 `.claude`、`VeriPilotWorkspace` 等运行态目录，容易造成创建阻塞。
+建议先自行创建 HarmonyOS 项目，再在该项目目录中打开 Claude Code；需求中也不要要求创建空项目或新 HarmonyOS 项目。
 
 ### 过程中怎么回复
 
@@ -178,7 +187,7 @@ Prepare these tools first:
 3. DevEco Studio
 4. DevEco CLI
 5. VeriKit
-6. An existing or empty HarmonyOS project directory
+6. An already-created HarmonyOS project directory
 
 ### Install DevEco Studio
 
@@ -191,6 +200,10 @@ After installation, the doctor command below will try to discover DevEco Studio.
 Run this in your system terminal:
 
 ```sh
+# 查看原有的源，方便后面恢复源
+npm config get registry
+# 设置npm官方源
+npm config set registry https://registry.npmjs.org/
 npm install -g @deveco/deveco-cli@latest
 devecocli --version
 ```
@@ -198,6 +211,10 @@ devecocli --version
 If Windows PowerShell reports that `npm.ps1` cannot find `npm-cli.js`, use:
 
 ```powershell
+# 查看原有的源，方便后面恢复源
+npm.cmd config get registry
+# 设置npm官方源
+npm.cmd config set registry https://registry.npmjs.org/
 npm.cmd install -g @deveco/deveco-cli@latest
 devecocli --version
 ```
@@ -249,18 +266,19 @@ If the status is `missing`, `blocked`, or a tool path is empty, follow the insta
 
 ### Run Your First Request
 
-Open your HarmonyOS project directory in Claude Code, or open an empty directory where you want a new project to be created.
+Create the HarmonyOS project first with DevEco Studio or DevEco CLI.
+Then open that HarmonyOS project directory in Claude Code.
 
 Then run:
 
 ```text
-/veripilot:pilot "Create a todo app from an empty folder, with add and delete task features"
+/veripilot:pilot "Implement a todo feature with add and delete task actions"
 ```
 
 By default, VeriPilot uses the current Claude Code project directory as the HarmonyOS project directory.
 
-If the current directory is empty, VeriPilot will try to enter the project creation flow through the installed DevEco CLI adapter.
-If the current directory is already a HarmonyOS project, VeriPilot will work in that project milestone by milestone.
+DevEco CLI project creation requires an empty target directory, while starting Claude Code may create runtime directories such as `.claude` and `VeriPilotWorkspace`, which can block creation.
+Create the HarmonyOS project yourself first, then open Claude Code in that project directory; do not ask VeriPilot to create an empty or new HarmonyOS project in the request.
 
 ### How To Reply During The Workflow
 
