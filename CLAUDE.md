@@ -76,8 +76,10 @@ All support `--help`.
 
 ## Regression
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tests\framework-test.ps1
+```sh
+npm test
 ```
 
-Keep it ALL PASS after changing agents, commands, skills, lib, templates, or tests.
+Keep it PASS after changing agents, commands, skills, lib, templates, or tests.
+The Node test runner always runs the portable JS suites and runs
+`tests/framework-test.ps1` when `pwsh` or `powershell` is available.

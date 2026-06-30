@@ -7,9 +7,9 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const ADAPTER_VERSION = "0.1.0";
-const DEFAULT_CLI_HOME = "C:/Program Files/Huawei/command-line-tools";
-const DEFAULT_STUDIO_HOME = "C:/Program Files/Huawei/DevEco Studio";
-const DEFAULT_STUDIO_SDK_HOME = "C:/Program Files/Huawei/DevEco Studio/sdk";
+const DEFAULT_WINDOWS_CLI_HOME = "C:/Program Files/Huawei/command-line-tools";
+const DEFAULT_WINDOWS_STUDIO_HOME = "C:/Program Files/Huawei/DevEco Studio";
+const DEFAULT_WINDOWS_STUDIO_SDK_HOME = "C:/Program Files/Huawei/DevEco Studio/sdk";
 const VERIPILOT_ROOT = path.resolve(__dirname, "..", "..", "..");
 
 function arg(rest, name, fallback = "") {
@@ -28,6 +28,15 @@ function existsDir(dir) {
 function uniq(items) {
   return [...new Set(items.filter(Boolean))];
 }
+function envFor(options = {}) {
+  return { ...process.env, ...(options.env || {}) };
+}
+function platformFor(options = {}) {
+  return options.platform || process.platform;
+}
+function splitPathList(raw) {
+  return String(raw || "").split(path.delimiter).map(s => s.trim()).filter(Boolean);
+}
 function resolveRepoPath(raw) {
   const value = String(raw || "");
   return path.isAbsolute(value) ? value : path.resolve(VERIPILOT_ROOT, value);
@@ -35,10 +44,10 @@ function resolveRepoPath(raw) {
 function pathExt(file) {
   return path.extname(String(file || "")).toLowerCase();
 }
-function normalizeWindowsShim(file) {
+function normalizeWindowsShim(file, options = {}) {
   if (!file) return null;
   const full = path.resolve(file);
-  if (process.platform !== "win32") return existsFile(full) ? full : null;
+  if (platformFor(options) !== "win32") return existsFile(full) ? full : null;
   if (/\.(cmd|bat|exe)$/i.test(full)) return existsFile(full) ? full : null;
   for (const suffix of [".cmd", ".exe", ".bat"]) {
     const withSuffix = full + suffix;
@@ -46,7 +55,7 @@ function normalizeWindowsShim(file) {
   }
   return existsFile(full) ? full : null;
 }
-function normalizeCliCandidate(file) {
+function normalizeCliCandidate(file, options = {}) {
   if (!file) return null;
   const full = path.resolve(file);
   if (existsDir(full)) {
@@ -60,31 +69,34 @@ function normalizeCliCandidate(file) {
     return nested || null;
   }
   if (/\.js$/i.test(full)) return existsFile(full) ? full : null;
-  return normalizeWindowsShim(full);
+  return normalizeWindowsShim(full, options);
 }
-function whereAll(command) {
-  const probe = process.platform === "win32" ? "where.exe" : "command";
-  const args = process.platform === "win32" ? [command] : ["-v", command];
-  const r = spawnSync(probe, args, { encoding: "utf8", shell: process.platform !== "win32" });
+function whereAll(command, options = {}) {
+  const platform = platformFor(options);
+  const probe = platform === "win32" ? "where.exe" : "command";
+  const args = platform === "win32" ? [command] : ["-v", command];
+  const r = spawnSync(probe, args, { encoding: "utf8", shell: platform !== "win32", env: envFor(options) });
   if (r.status !== 0) return [];
   return String(r.stdout || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 }
-function resolveDevEcoCli() {
-  const envCli = process.env.DEVECOCLI || process.env.DEVECO_CLI || process.env.DEVECO_CLI_PATH;
-  const appData = process.env.APPDATA ? path.join(process.env.APPDATA, "npm") : "";
+function resolveDevEcoCli(options = {}) {
+  const env = envFor(options);
+  const platform = platformFor(options);
+  const envCli = env.DEVECOCLI || env.DEVECO_CLI || env.DEVECO_CLI_PATH;
+  const appData = env.APPDATA ? path.join(env.APPDATA, "npm") : "";
   const appDataPackage = appData ? path.join(appData, "node_modules", "@deveco", "deveco-cli") : "";
-  const candidates = process.platform === "win32"
+  const candidates = platform === "win32"
     ? [
         envCli,
-        ...whereAll("devecocli.cmd"),
+        ...whereAll("devecocli.cmd", options),
         appData ? path.join(appData, "devecocli.cmd") : null,
         appDataPackage ? path.join(appDataPackage, "dist", "cli.js") : null,
         appDataPackage ? path.join(appDataPackage, "bin", "devecocli.js") : null,
-        ...whereAll("devecocli")
+        ...whereAll("devecocli", options)
       ]
-    : [envCli, ...whereAll("devecocli")];
+    : [envCli, ...whereAll("devecocli", options)];
   for (const candidate of uniq(candidates)) {
-    const normalized = normalizeCliCandidate(candidate);
+    const normalized = normalizeCliCandidate(candidate, options);
     if (normalized) return normalized;
   }
   return null;
@@ -96,22 +108,94 @@ function firstExisting(paths, kind = "file") {
   }
   return null;
 }
-function resolveCliHome() {
-  for (const raw of [process.env.HARMONY_CLI_HOME, process.env.HARMONY_COMMAND_LINE_TOOLS, process.env.DEVECO_COMMAND_LINE_TOOLS, DEFAULT_CLI_HOME].filter(Boolean)) {
+function defaultCliHomes(options = {}) {
+  return platformFor(options) === "win32" ? [DEFAULT_WINDOWS_CLI_HOME] : [];
+}
+function resolveCliHome(options = {}) {
+  const env = envFor(options);
+  for (const raw of [
+    env.HARMONY_CLI_HOME,
+    env.HARMONY_COMMAND_LINE_TOOLS,
+    env.DEVECO_COMMAND_LINE_TOOLS,
+    ...splitPathList(env.VERIPILOT_DEVECO_CLI_HOME_PATHS),
+    ...defaultCliHomes(options)
+  ].filter(Boolean)) {
     const root = path.resolve(raw);
     if (existsFile(path.join(root, "version.txt"))) return root;
   }
   return null;
 }
-function resolveStudioHome() {
-  for (const raw of [process.env.DEVECO_STUDIO_HOME, process.env.DEVECO_HOME, DEFAULT_STUDIO_HOME].filter(Boolean)) {
-    const root = path.resolve(raw);
+function defaultStudioHomes(options = {}) {
+  const env = envFor(options);
+  const home = env.HOME || env.USERPROFILE || "";
+  const platform = platformFor(options);
+  if (platform === "win32") return [DEFAULT_WINDOWS_STUDIO_HOME];
+  if (platform === "darwin") {
+    return [
+      "/Applications/DevEco-Studio.app",
+      "/Applications/DevEco Studio.app",
+      home ? path.join(home, "Applications", "DevEco-Studio.app") : null,
+      home ? path.join(home, "Applications", "DevEco Studio.app") : null
+    ].filter(Boolean);
+  }
+  return [
+    "/opt/Huawei/DevEco Studio",
+    "/opt/huawei/deveco-studio",
+    "/usr/local/Huawei/DevEco Studio"
+  ];
+}
+function normalizeStudioHomeCandidate(raw, options = {}) {
+  if (!raw) return null;
+  const full = path.resolve(raw);
+  if (platformFor(options) === "darwin" && /\.app$/i.test(path.basename(full))) {
+    const contents = path.join(full, "Contents");
+    return existsDir(contents) ? contents : full;
+  }
+  return full;
+}
+function resolveStudioHome(options = {}) {
+  const env = envFor(options);
+  for (const raw of [
+    env.DEVECO_STUDIO_HOME,
+    env.DEVECO_HOME,
+    ...splitPathList(env.VERIPILOT_DEVECO_STUDIO_PATHS),
+    ...defaultStudioHomes(options)
+  ].filter(Boolean)) {
+    const root = normalizeStudioHomeCandidate(raw, options);
     if (existsDir(root)) return root;
   }
   return null;
 }
-function resolveSdkHome(cliHome, studioHome) {
-  for (const raw of [process.env.DEVECO_SDK_HOME, process.env.HARMONY_SDK_HOME, cliHome ? path.join(cliHome, "sdk") : null, studioHome ? path.join(studioHome, "sdk") : null, DEFAULT_STUDIO_SDK_HOME].filter(Boolean)) {
+function defaultSdkHomes(options = {}) {
+  const env = envFor(options);
+  const home = env.HOME || env.USERPROFILE || "";
+  const platform = platformFor(options);
+  if (platform === "win32") return [DEFAULT_WINDOWS_STUDIO_SDK_HOME];
+  if (platform === "darwin") {
+    return [
+      "/Applications/DevEco-Studio.app/Contents/sdk",
+      "/Applications/DevEco Studio.app/Contents/sdk",
+      home ? path.join(home, "Applications", "DevEco-Studio.app", "Contents", "sdk") : null,
+      home ? path.join(home, "Applications", "DevEco Studio.app", "Contents", "sdk") : null
+    ].filter(Boolean);
+  }
+  return [
+    "/opt/Huawei/DevEco Studio/sdk",
+    "/opt/huawei/deveco-studio/sdk",
+    "/usr/local/Huawei/DevEco Studio/sdk"
+  ];
+}
+function resolveSdkHome(cliHome, studioHome, options = {}) {
+  const env = envFor(options);
+  const studioIsMacApp = studioHome && /\.app$/i.test(path.basename(studioHome));
+  for (const raw of [
+    env.DEVECO_SDK_HOME,
+    env.HARMONY_SDK_HOME,
+    cliHome ? path.join(cliHome, "sdk") : null,
+    studioIsMacApp ? path.join(studioHome, "Contents", "sdk") : null,
+    studioHome ? path.join(studioHome, "sdk") : null,
+    ...defaultSdkHomes(options)
+  ].filter(Boolean)) {
     const root = path.resolve(raw);
     if (existsDir(root)) return root;
   }
@@ -195,15 +279,15 @@ function runDeveco(d, args, options = {}) {
     env: options.env
   });
 }
-function toolVersion(command, args) {
+function toolVersion(command, args, options = {}) {
   if (!command) return null;
-  const r = runCapture(command, args, { timeoutMs: 15000 });
+  const r = runCapture(command, args, { timeoutMs: 15000, env: envFor(options) });
   if (r.status !== 0) return null;
   return String(r.stdout || "").trim().split(/\r?\n/)[0] || null;
 }
-function detectDevEcoSurface(devecocli) {
+function detectDevEcoSurface(devecocli, options = {}) {
   if (!devecocli) return { commands: [], raw: "", status: "missing" };
-  const r = runCapture(devecocli, ["--help"], { timeoutMs: 15000 });
+  const r = runCapture(devecocli, ["--help"], { timeoutMs: 15000, env: envFor(options) });
   const raw = `${r.stdout || ""}\n${r.stderr || ""}`.trim();
   if (r.status !== 0) return { commands: [], raw, status: "unknown" };
   const commands = [];
@@ -213,9 +297,9 @@ function detectDevEcoSurface(devecocli) {
   }
   return { commands: uniq(commands), raw, status: "available" };
 }
-function detectMcpCheck(devecocli) {
+function detectMcpCheck(devecocli, options = {}) {
   if (!devecocli) return { name: "deveco-mcp.check", status: "missing", raw: "devecocli not found" };
-  const r = runCapture(devecocli, ["serve", "--help"], { timeoutMs: 15000 });
+  const r = runCapture(devecocli, ["serve", "--help"], { timeoutMs: 15000, env: envFor(options) });
   const text = `${r.stdout || ""}\n${r.stderr || ""}`;
   if (r.status === 0 && /mcp/i.test(text)) {
     return {
@@ -233,30 +317,31 @@ function detectMcpCheck(devecocli) {
   };
 }
 function detect(options = {}) {
-  const devecocli = resolveDevEcoCli();
-  const cliHome = resolveCliHome();
-  const studioHome = resolveStudioHome();
-  const sdk = resolveSdkHome(cliHome, studioHome);
+  const platform = platformFor(options);
+  const devecocli = resolveDevEcoCli(options);
+  const cliHome = resolveCliHome(options);
+  const studioHome = resolveStudioHome(options);
+  const sdk = resolveSdkHome(cliHome, studioHome, options);
   const versions = cliHome ? parseVersionTxt(path.join(cliHome, "version.txt")) : {};
   const hdc = sdk ? firstExisting([
-    path.join(sdk, "default", "openharmony", "toolchains", process.platform === "win32" ? "hdc.exe" : "hdc"),
-    findRecursive(sdk, [process.platform === "win32" ? "hdc.exe" : "hdc"])
+    path.join(sdk, "default", "openharmony", "toolchains", platform === "win32" ? "hdc.exe" : "hdc"),
+    findRecursive(sdk, [platform === "win32" ? "hdc.exe" : "hdc"])
   ]) : null;
   const hilog = sdk ? firstExisting([
-    path.join(sdk, "default", "hms", "toolchains", process.platform === "win32" ? "hilogtool.exe" : "hilog"),
+    path.join(sdk, "default", "hms", "toolchains", platform === "win32" ? "hilogtool.exe" : "hilog"),
     findRecursive(sdk, ["hilogtool.exe", "hilog"])
   ]) : null;
   const emulator = firstExisting([
-    cliHome ? path.join(cliHome, "bin", process.platform === "win32" ? "Emulator.bat" : "Emulator") : null,
-    cliHome ? path.join(cliHome, "emulator", process.platform === "win32" ? "Emulator.exe" : "Emulator") : null,
-    studioHome ? path.join(studioHome, "tools", "emulator", process.platform === "win32" ? "Emulator.exe" : "Emulator") : null
+    cliHome ? path.join(cliHome, "bin", platform === "win32" ? "Emulator.bat" : "Emulator") : null,
+    cliHome ? path.join(cliHome, "emulator", platform === "win32" ? "Emulator.exe" : "Emulator") : null,
+    studioHome ? path.join(studioHome, "tools", "emulator", platform === "win32" ? "Emulator.exe" : "Emulator") : null
   ]);
   const tools = [];
-  const devecoSurface = detectDevEcoSurface(devecocli);
+  const devecoSurface = detectDevEcoSurface(devecocli, options);
   if (devecocli) tools.push({
     name: "devecocli",
     path: devecocli,
-    version: toolVersion(devecocli, ["--version"]) || undefined,
+    version: toolVersion(devecocli, ["--version"], options) || undefined,
     status: "available",
     commands: devecoSurface.commands
   });
@@ -266,11 +351,11 @@ function detect(options = {}) {
   if (hdc) tools.push({ name: "hdc", path: hdc, status: "available" });
   if (emulator) tools.push({ name: "Emulator", path: emulator, status: "available" });
   if (hilog) tools.push({ name: "hilog", path: hilog, status: "available" });
-  if (options.includeMcp) tools.push(detectMcpCheck(devecocli));
+  if (options.includeMcp) tools.push(detectMcpCheck(devecocli, options));
   return { devecocli, cliHome, studioHome, sdk, versions, hdc, hilog, emulator, tools, devecoSurface };
 }
-function doctorJson() {
-  const d = detect({ includeMcp: true });
+function doctorJson(options = {}) {
+  const d = detect({ ...options, includeMcp: true });
   const hasDeveco = Boolean(d.devecocli);
   const hasHdc = Boolean(d.hdc);
   const known = new Set(d.devecoSurface.commands || []);
@@ -445,6 +530,16 @@ function cmdRun(rest) {
 function simpleDeveco(cmdName, defaultArgs, rest, artifactName = "") {
   const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
   const d = detect();
+  if (cmdName === "emulator-list") {
+    const emulatorState = emulatorPreflightState(d);
+    const ok = emulatorState.emulators.status === "available";
+    print(result(ok ? "ok" : "failed", {
+      warnings: emulatorState.warnings,
+      errors: ok ? [] : ["devecocli emulator list failed."],
+      emulators: emulatorState.emulators.instances,
+      emulator_probe: emulatorState.emulators
+    }), ok ? 0 : 1);
+  }
   if (!d.devecocli) print(result("blocked", { errors: ["devecocli not found."] }), 2);
   const r = runDeveco(d, defaultArgs, { timeoutMs: 120000 });
   const artifactsOut = [];
@@ -504,6 +599,91 @@ function parseHdcTargets(stdout) {
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(line => line && !/^\[Empty\]$/i.test(line) && !/^List of devices/i.test(line));
+}
+function combinedOutput(r) {
+  return stripAnsi(`${r ? r.stdout || "" : ""}\n${r ? r.stderr || "" : ""}`).trim();
+}
+function parseEmulatorInstances(raw) {
+  const clean = stripAnsi(raw).trim();
+  if (!clean) return [];
+  try {
+    const parsed = JSON.parse(clean);
+    if (Array.isArray(parsed)) {
+      return parsed.map(item => {
+        if (!item || typeof item !== "object") return "";
+        const name = item.name || item.Name || "";
+        const runningValue = item.isRunning ?? item.IsRunning ?? item.status ?? item.Status;
+        const isRunning = runningValue === true || String(runningValue || "").toLowerCase() === "true" || String(runningValue || "").toLowerCase() === "running";
+        const status = runningValue === undefined ? "" : isRunning ? "running" : "stopped";
+        const deviceType = item.deviceType || item.DeviceType || "";
+        const osVersion = item["os.osVersion"] || item.osVersion || item.OsVersion || item.OSVersion || "";
+        return [name, status, deviceType, osVersion].filter(Boolean).join("  ");
+      }).filter(Boolean);
+    }
+  } catch {}
+  return clean.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+}
+function runEmulatorTool(d, args, options = {}) {
+  if (!d.emulator) {
+    return { status: 127, stdout: "", stderr: "", error: "Emulator not found", duration_ms: 0 };
+  }
+  return runCapture(d.emulator, args, {
+    timeoutMs: options.timeoutMs || 30000,
+    env: { ...envFor(options), ...(d.sdk ? { DEVECO_SDK_HOME: d.sdk } : {}) }
+  });
+}
+function emulatorPreflightState(d) {
+  const warnings = [];
+  const emulatorProbe = d.devecocli ? runDeveco(d, ["emulator", "list"], { timeoutMs: 30000 }) : null;
+  if (emulatorProbe && emulatorProbe.status === 0) {
+    return {
+      emulators: {
+        status: "available",
+        source: "devecocli",
+        instances: parseEmulatorInstances(emulatorProbe.stdout),
+        raw: stripAnsi(emulatorProbe.stdout)
+      },
+      warnings
+    };
+  }
+
+  const devecocliError = emulatorProbe
+    ? combinedOutput(emulatorProbe) || emulatorProbe.error || "devecocli emulator list failed"
+    : "devecocli not found";
+  if (d.emulator) {
+    const toolProbe = runEmulatorTool(d, ["-list", "-details"], { timeoutMs: 30000 });
+    if (toolProbe.status === 0) {
+      warnings.push(d.devecocli ? "devecocli emulator list failed; used Emulator binary fallback." : "devecocli not found; used Emulator binary fallback.");
+      return {
+        emulators: {
+          status: "available",
+          source: "emulator_tool",
+          instances: parseEmulatorInstances(toolProbe.stdout),
+          raw: stripAnsi(toolProbe.stdout),
+          stderr: stripAnsi(toolProbe.stderr).trim() || undefined,
+          devecocli_error: devecocliError
+        },
+        warnings
+      };
+    }
+    return {
+      emulators: {
+        status: "failed",
+        source: d.devecocli ? "devecocli" : "emulator_tool",
+        instances: [],
+        raw: devecocliError,
+        error: emulatorProbe ? emulatorProbe.error || "devecocli emulator list failed" : "devecocli not found",
+        fallback_error: combinedOutput(toolProbe) || toolProbe.error || "Emulator -list -details failed"
+      },
+      warnings
+    };
+  }
+  return {
+    emulators: !d.devecocli
+      ? { status: "not_checked", instances: [], raw: "devecocli not found" }
+      : { status: "failed", source: "devecocli", instances: [], raw: devecocliError, error: emulatorProbe && (emulatorProbe.error || "devecocli emulator list failed") },
+    warnings
+  };
 }
 function toolByName(tools, name) {
   return (tools || []).find(tool => String(tool.name || "").toLowerCase() === String(name || "").toLowerCase()) || null;
@@ -595,7 +775,7 @@ function cmdPreflight(rest) {
   ensureDir(artifacts);
   const hdcProbe = d.hdc ? runHdcRaw(d, ["list", "targets"], { timeoutMs: 30000 }) : { status: 127, stdout: "", stderr: "", error: "hdc not found", duration_ms: 0 };
   const targets = d.hdc && hdcProbe.status === 0 ? parseHdcTargets(hdcProbe.stdout) : [];
-  const emulatorProbe = d.devecocli ? runDeveco(d, ["emulator", "list"], { timeoutMs: 30000 }) : null;
+  const emulatorState = emulatorPreflightState(d);
   const preflight = {
     probe_status: "probed",
     generated_at: new Date().toISOString(),
@@ -605,11 +785,7 @@ function cmdPreflight(rest) {
       : hdcProbe.status === 0
         ? { status: targets.length ? "connected" : "no_targets", targets, raw: stripAnsi(hdcProbe.stdout) }
         : { status: "failed", targets: [], raw: stripAnsi(`${hdcProbe.stdout || ""}\n${hdcProbe.stderr || ""}`), error: hdcProbe.error || "hdc list targets failed" },
-    emulators: !d.devecocli
-      ? { status: "not_checked", instances: [], raw: "devecocli not found" }
-      : emulatorProbe && emulatorProbe.status === 0
-        ? { status: "available", instances: stripAnsi(emulatorProbe.stdout).split(/\r?\n/).map(s => s.trim()).filter(Boolean), raw: stripAnsi(emulatorProbe.stdout) }
-        : { status: "failed", instances: [], raw: stripAnsi(`${emulatorProbe ? emulatorProbe.stdout : ""}\n${emulatorProbe ? emulatorProbe.stderr : ""}`), error: emulatorProbe && (emulatorProbe.error || "devecocli emulator list failed") },
+    emulators: emulatorState.emulators,
     signing: projectSigningInfo(project),
     guidance: {
       device_targets: "device target state is runtime telemetry for later DevEco CLI workflows, not install remediation.",
@@ -620,7 +796,8 @@ function cmdPreflight(rest) {
   const outFile = writeLog(artifacts, "preflight.json", JSON.stringify(preflight, null, 2) + "\n");
   const warnings = [
     ...(!d.devecocli ? ["devecocli not found; build/run/docs commands are unavailable until DEVECOCLI or PATH is fixed."] : []),
-    ...(!d.hdc ? ["hdc not found; screenshot/layout/click commands are unavailable."] : [])
+    ...(!d.hdc ? ["hdc not found; screenshot/layout/click commands are unavailable."] : []),
+    ...emulatorState.warnings
   ];
   print(result("ok", {
     artifacts: [{ type: "verify_output", path: outFile }],
@@ -859,38 +1036,56 @@ function cmdAaStart(rest) {
   }), r.status === 0 ? 0 : 1);
 }
 
-const [,, cmd, ...rest] = process.argv;
-if (!cmd || cmd === "--help" || cmd === "-h") {
-  console.log("deveco-cli-adapter.js doctor|preflight|create|build|clean|run|device-list|hdc-targets|emulator-list|emulator-start|emulator-stop|log|docs-catalog|docs-search|docs-read|screenshot|dump-layout|click|click-by-layout|swipe|input-text|key-event|unlock|aa-start");
-  process.exit(0);
-}
-try {
-  if (cmd === "doctor") {
-    const out = doctorJson();
-    print(out, ["available", "partial"].includes(out.status) ? 0 : 1);
+function runCli(argv = process.argv.slice(2)) {
+  const [cmd, ...rest] = argv;
+  if (!cmd || cmd === "--help" || cmd === "-h") {
+    console.log("deveco-cli-adapter.js doctor|preflight|create|build|clean|run|device-list|hdc-targets|emulator-list|emulator-start|emulator-stop|log|docs-catalog|docs-search|docs-read|screenshot|dump-layout|click|click-by-layout|swipe|input-text|key-event|unlock|aa-start");
+    process.exit(0);
   }
-  else if (cmd === "preflight") cmdPreflight(rest);
-  else if (cmd === "create") cmdCreate(rest);
-  else if (cmd === "build") cmdBuild(rest, false);
-  else if (cmd === "clean") cmdBuild(rest, true);
-  else if (cmd === "run") cmdRun(rest);
-  else if (cmd === "device-list") simpleDeveco("device-list", ["device", "list"], rest);
-  else if (cmd === "hdc-targets") cmdHdcTargets(rest);
-  else if (cmd === "emulator-list") simpleDeveco("emulator-list", ["emulator", "list"], rest);
-  else if (cmd === "emulator-start") cmdEmulatorLifecycle(rest, "start");
-  else if (cmd === "emulator-stop") cmdEmulatorLifecycle(rest, "stop");
-  else if (cmd === "log") cmdLog(rest);
-  else if (cmd === "docs-catalog" || cmd === "docs-search" || cmd === "docs-read") cmdDocs(cmd, rest);
-  else if (cmd === "screenshot") cmdScreenshot(rest);
-  else if (cmd === "dump-layout") cmdDumpLayout(rest);
-  else if (cmd === "click") cmdClick(rest);
-  else if (cmd === "click-by-layout") cmdClickByLayout(rest);
-  else if (cmd === "swipe") cmdSwipe(rest);
-  else if (cmd === "input-text") cmdInputText(rest);
-  else if (cmd === "key-event") cmdKeyEvent(rest);
-  else if (cmd === "unlock") cmdUnlock(rest);
-  else if (cmd === "aa-start") cmdAaStart(rest);
-  else print(result("failed", { errors: [`unknown command: ${cmd}`] }), 1);
-} catch (e) {
-  print(result("failed", { errors: [e.message] }), 1);
+  try {
+    if (cmd === "doctor") {
+      const out = doctorJson();
+      print(out, ["available", "partial"].includes(out.status) ? 0 : 1);
+    }
+    else if (cmd === "preflight") cmdPreflight(rest);
+    else if (cmd === "create") cmdCreate(rest);
+    else if (cmd === "build") cmdBuild(rest, false);
+    else if (cmd === "clean") cmdBuild(rest, true);
+    else if (cmd === "run") cmdRun(rest);
+    else if (cmd === "device-list") simpleDeveco("device-list", ["device", "list"], rest);
+    else if (cmd === "hdc-targets") cmdHdcTargets(rest);
+    else if (cmd === "emulator-list") simpleDeveco("emulator-list", ["emulator", "list"], rest);
+    else if (cmd === "emulator-start") cmdEmulatorLifecycle(rest, "start");
+    else if (cmd === "emulator-stop") cmdEmulatorLifecycle(rest, "stop");
+    else if (cmd === "log") cmdLog(rest);
+    else if (cmd === "docs-catalog" || cmd === "docs-search" || cmd === "docs-read") cmdDocs(cmd, rest);
+    else if (cmd === "screenshot") cmdScreenshot(rest);
+    else if (cmd === "dump-layout") cmdDumpLayout(rest);
+    else if (cmd === "click") cmdClick(rest);
+    else if (cmd === "click-by-layout") cmdClickByLayout(rest);
+    else if (cmd === "swipe") cmdSwipe(rest);
+    else if (cmd === "input-text") cmdInputText(rest);
+    else if (cmd === "key-event") cmdKeyEvent(rest);
+    else if (cmd === "unlock") cmdUnlock(rest);
+    else if (cmd === "aa-start") cmdAaStart(rest);
+    else print(result("failed", { errors: [`unknown command: ${cmd}`] }), 1);
+  } catch (e) {
+    print(result("failed", { errors: [e.message] }), 1);
+  }
 }
+
+module.exports = {
+  defaultCliHomes,
+  defaultSdkHomes,
+  defaultStudioHomes,
+  detect,
+  doctorJson,
+  normalizeStudioHomeCandidate,
+  resolveCliHome,
+  resolveDevEcoCli,
+  resolveSdkHome,
+  resolveStudioHome,
+  runCli
+};
+
+if (require.main === module) runCli();

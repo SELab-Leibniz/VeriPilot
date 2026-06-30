@@ -19,7 +19,7 @@
   ],
   "scripts": {
     "doctor": "node lib/veripilot-doctor.js",
-    "test": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/framework-test.ps1"
+    "test": "node tests/run-all.js"
   },
   "keywords": [
     "harmonyos",
