@@ -7,7 +7,7 @@
 - Markdown 模板只覆盖人需要阅读和修改的协同产物：`IR.md`、`SR.md`、`PilotPlan.md`、`PRD.md`、`prd-status.md` 以及 `artifacts/` 下可手写的 Markdown 证据。
 - 机器状态和关系图不做 Markdown 模板：`ir-state.json`、`state.json`、`pilot-state.json`、`relations.json` 继续由脚本初始化、写入和校验。
 - 模板使用 `{{PLACEHOLDER}}` 占位符。未替换占位符的文件不应进入正式 gate；特别是 `{{TARGET_FILE}}` 和 `{{PRDCHECK_MARK}}` 不会被当成真实路径或取证锚点。
-- 正式产物仍遵守 `.tmp -> rename`。半写文件和模板草稿不能冒充已完成产物。
+- 正式产物使用同目录随机命名、排他创建的临时文件，`fsync` 后 rename。不要使用可预测的固定 `.tmp` 路径；半写文件和模板草稿不能冒充已完成产物。
 
 ## 使用顺序
 
@@ -88,8 +88,8 @@
 ### prd-status.md
 
 - 逐 SR 镜像 PRD §6，不在状态文件里偷偷降低验收口径。
-- 状态符号只使用：`✅` 自动验证、`🟢` 实现并达到 build-signed、`⏸️` 外部阻塞且已说明、`❌` 未完成或失败。
-- 三级验收不得互相冒充：`build-signed`、`install-accepted`、`runtime-verified` 必须分别说明证据。
+- 状态符号只使用：`✅` 自动验证、`🟢` 实现并达到 build-packaged、`⏸️` 外部阻塞且已说明、`❌` 未完成或失败。
+- 三级验收不得互相冒充：`build-packaged`（仅证明 HAP 产出，不证明签名）、`install-accepted`、`runtime-verified` 必须分别说明证据。
 - 当前 milestone 的所有 SR ID 必须出现在文档中，否则 `pilot-qa.js` 会阻塞。
 
 ### artifacts/*.md
@@ -100,7 +100,7 @@
 node lib/pilot-evidence.js summary workspace/<req-id> --milestone M1 --text "..."
 node lib/pilot-evidence.js test-result workspace/<req-id> --milestone M1 --source <log-or-md>
 node lib/pilot-evidence.js human-confirmation workspace/<req-id> --milestone M1 --action approve --text "..."
-node lib/pilot-evidence.js visual-deferral workspace/<req-id> --milestone M1 --mode final --text "..."
+node lib/pilot-evidence.js visual-deferral workspace/<req-id> --milestone M1 --mode final --confirmed-by user --text "..."
 node lib/pilot-evidence.js review-note workspace/<req-id> --milestone M1 --reviewer veripilot-review --text "..."
 ```
 
@@ -121,7 +121,7 @@ node lib/pilot-evidence.js review-note workspace/<req-id> --milestone M1 --revie
 ```powershell
 node lib/ir-lifecycle.js status workspace/<req-id>
 node lib/pilot-relations.js validate workspace/<req-id> --write-state
-node lib/pilot-check.js workspace/<req-id> --approve-plan
+node lib/pilot-check.js workspace/<req-id> --approve-plan --approval-command "/veripilot:pilot approve"
 node lib/contract-check.js workspace/<req-id>
 node lib/pilot-check.js workspace/<req-id> --state
 node lib/static-gate.js workspace/<req-id> --project <Project> --milestone M1

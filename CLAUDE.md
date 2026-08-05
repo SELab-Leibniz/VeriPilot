@@ -26,7 +26,8 @@ Runtime directories such as `.claude/`, `VeriPilotWorkspace/`, `.idea/`, `.venv/
 - `/veripilot:select`: low-level external VeriKit recall and LLM Kit selection component.
 - `/veripilot:veripilot-doctor`: post-install self-check for VeriKit and external adapters.
 - `/veripilot:pilot`: orchestrate IR -> SR -> kit-map -> PRD -> scoped implementation, PilotPlan, relations, machine review, QA trace, and evidence gates.
-- `/veripilot:veripilot-status`: read VeriPilotWorkspace registry/state.
+- `/veripilot:veripilot-status`: read the VeriPilotWorkspace registry, preferring
+  active `pilot-state.json` state over legacy `state.json` / `ir-state.json`.
 - `/veripilot:verikit-route`: debug external VeriKit routing.
 
 For any user-facing gate reached from `/veripilot:pilot`, continue with
@@ -69,6 +70,16 @@ All support `--help`.
   report that an external project/build adapter is required.
 - External adapters are declared by `veripilot.capability.json`; discover them
   with `capability-registry.js` and run them with `capability-runner.js`.
+- Before build readiness or any target-project write, acquire the v2
+  `.veripilot.lock` for the current request with `lock.js` and pass its token to
+  mutating capability calls. For `create`, lock the empty target's parent,
+  create the project, release that lock, then acquire the new project's lock.
+  Keep a lock only for its mutation/evidence cycle and release it on acceptance,
+  pause, or abort. The lease deadline enables recovery only when the recorded
+  owner process is no longer alive; recheck and reacquire on resume.
+- QA-authoritative external build traces come only from `capability-runner.js`
+  records with successful output validation. Manual `capability-call` records
+  and copied artifacts remain useful diagnostics, but do not prove a build.
 - Empty HarmonyOS project initialization is external. Do not recreate templates
   inside this repo.
 - PRD remains the SSOT for file mappings, permissions, data keys, and acceptance
@@ -78,8 +89,11 @@ All support `--help`.
 
 ```sh
 npm test
+npm run test:full
 ```
 
 Keep it PASS after changing agents, commands, skills, lib, templates, or tests.
-The Node test runner always runs the portable JS suites and runs
+`npm test` always runs the portable JS suites and opportunistically runs
 `tests/framework-test.ps1` when `pwsh` or `powershell` is available.
+`npm run test:full` requires that PowerShell compatibility suite and fails when
+no supported PowerShell executable is installed.

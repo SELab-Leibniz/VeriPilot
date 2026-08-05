@@ -4,6 +4,9 @@
   "description": "VeriPilot core Claude Code plugin for HarmonyOS workflow orchestration.",
   "license": "MIT",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
   "files": [
     ".claude-plugin",
     "adapters",
@@ -19,7 +22,8 @@
   ],
   "scripts": {
     "doctor": "node lib/veripilot-doctor.js",
-    "test": "node tests/run-all.js"
+    "test": "node tests/run-all.js",
+    "test:full": "node tests/run-all.js --require-powershell"
   },
   "keywords": [
     "harmonyos",

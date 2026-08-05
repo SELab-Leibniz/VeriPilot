@@ -84,7 +84,7 @@ mismatched artifact as a blocker.
 ## SR-1 <标题>
 - **描述**: <一句话，动词开头，单一职责>
 - **验收标准**: <可观察、可取证的判定，逐条编号；写明预期验收级别:
-    build-signed（构建出签名包）/ install-accepted（设备接受安装）/ runtime-verified（运行取证）>
+    build-packaged（构建产出 HAP，不隐含签名）/ install-accepted（设备接受安装）/ runtime-verified（运行取证）>
 - **依赖**: <SR-x 或 无>
 - **优先级**: P1/P2（离线可验证的排前面，依赖外部服务/真机的排后面）
 - **外部条件**: <AGC 配置 / 真机 / 模拟器 / 无>

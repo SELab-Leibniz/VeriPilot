@@ -38,7 +38,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["hap_artifact", "signed_hap", "build_log", "verify_output", "app_screenshot", "test_results"]
+            "enum": ["hap_artifact", "build_log", "verify_output", "app_screenshot", "test_results"]
           },
           "path": {
             "type": "string",

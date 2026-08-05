@@ -25,6 +25,13 @@ name, feature name, or a slug such as `todolist`. Use `VERIPILOT_APP_NAME`,
 `VERIPILOT_BUNDLE_NAME`, or other adapter metadata when only the app identity
 needs to change.
 
+`create`, `build`, `clean`, and `run` require the request-owned v2 project lock
+and its `--lock-token`. For `create`, acquire the lock on the empty target's
+parent, create into that untouched target, release the parent lock, then acquire
+the newly created project before building. Recheck leases on resume. The
+deadline only enables dead-owner recovery; a live recorded owner remains
+exclusive after expiry.
+
 Read the `veripilot.adapter_doctor.v1` output before acting. It reports:
 
 - `devecocli` path and version.
@@ -78,7 +85,7 @@ automation as first-class subcommands.
 | Command | Purpose | Key environment |
 |---|---|---|
 | `screenshot` | Capture app screenshot evidence | `VERIPILOT_DEVICE` optional. |
-| `dump-layout` | Capture `uitest dumpLayout` JSON | `VERIPILOT_DEVICE` optional. |
+| `dump-layout` | Capture `uitest dumpLayout` JSON and assert expected UI text | `VERIPILOT_UI_EXPECT` must be meaningful and occur literally in current PRD for automated acceptance; `VERIPILOT_DEVICE` optional. |
 | `click` | Click absolute coordinates | `VERIPILOT_UI_X`, `VERIPILOT_UI_Y` or `VERIPILOT_UI_CLICK=x,y`. |
 | `click-by-layout` | Find text/id in dump-layout output and click the bounds center | `VERIPILOT_UI_TEXT` or `VERIPILOT_UI_ID`. |
 | `swipe` | Swipe coordinates | `VERIPILOT_UI_SWIPE` or `VERIPILOT_UI_X1/Y1/X2/Y2`. |
@@ -99,8 +106,10 @@ runtime evidence commands before accepting visual debt. When
 `emulators.instances` includes a stopped or running emulator, try this sequence:
 
 ```powershell
+node lib/capability-runner.js deveco.cli build --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --lock-token <owner-token> --json
 node lib/capability-runner.js deveco.cli emulator-start --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
-node lib/capability-runner.js deveco.cli run --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli run --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --lock-token <owner-token> --json
+$env:VERIPILOT_UI_EXPECT = "<literal UI text present in the current PRD acceptance contract>"
 node lib/capability-runner.js deveco.cli dump-layout --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 node lib/capability-runner.js deveco.cli screenshot --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
@@ -109,13 +118,15 @@ Set `VERIPILOT_EMULATOR_NAME` when needed. Do not write `visual-deferral` just
 because `device_targets.status=no_targets`; first archive a runtime attempt
 (`emulator-start`, `run`, `screenshot`, or `dump-layout`) or an explicit human
 confirmation that final manual visual QA is being deferred.
+Automated runtime acceptance is valid only in current build → successful
+install/run smoke test → PRD-linked matched layout assertion → screenshot order.
 
 ## Evidence
 
 Run through the capability runner when evidence should be archived:
 
 ```powershell
-node lib/capability-runner.js deveco.cli build --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli build --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --lock-token <owner-token> --json
 node lib/capability-runner.js deveco.cli screenshot --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
 

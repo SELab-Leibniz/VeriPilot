@@ -99,6 +99,7 @@ Use these scripts instead of ad hoc reasoning:
 node lib/pilot-review.js start VeriPilotWorkspace/<req-id> --loop <loop> --trigger initial --limit 3
 node lib/pilot-review.js check VeriPilotWorkspace/<req-id> --loop <loop>
 node lib/pilot-relations.js validate VeriPilotWorkspace/<req-id> --write-state
+node lib/lock.js acquire <Project> <req-id> --json
 node lib/pilot-readiness.js VeriPilotWorkspace/<req-id> --phase <plan|selection|contract|build|qa> --milestone <Mx> --project <Project>
 node lib/pilot-flow.js enter-build VeriPilotWorkspace/<req-id> --milestone <Mx> --write
 node lib/pilot-scope.js VeriPilotWorkspace/<req-id> --project <Project> --milestone <Mx> --write
@@ -106,7 +107,27 @@ node lib/static-gate.js VeriPilotWorkspace/<req-id> --project <Project> --milest
 node lib/pilot-qa.js VeriPilotWorkspace/<req-id> --project <Project> --milestone <Mx> --write
 node lib/pilot-trace.js VeriPilotWorkspace/<req-id> --milestone <Mx>
 node lib/workspace-readme.js update VeriPilotWorkspace/<req-id> --milestone <Mx>
+node lib/lock.js release <Project> <req-id> --token <owner-token>
 ```
+
+Acquire the project lock immediately before build readiness, not during the
+read-only planning phases. Pass its `lock.owner_token` as `--lock-token` to
+every `create`, `build`, `clean`, or `run` capability call. Keep the same req-id
+lock through scoped project mutation and evidence collection. On resume, use `lock.js check <Project>
+--json`; readiness verifies that a held v2 lock belongs to this request.
+Capture `lock.owner_token` from the acquire JSON and use it to release after
+milestone acceptance, pause, or abort; separate command invocations may not
+share an owner process. The bounded lease permits recovery only after its
+deadline when the recorded owner process is no longer alive; it never permits
+a second mutation to overlap a live owner. Recheck and reacquire before later
+build work. An invalid or
+wrong-owner lock is blocking; never overwrite or remove `.veripilot.lock`
+manually.
+
+For `create`, the target must still be empty: acquire the target's parent
+directory, invoke `create --project <empty-target> --lock-token <owner-token>`,
+release the parent lock, then acquire a new lock inside the created project for
+subsequent build work.
 
 Only `requires` is a hard dependency. `sequenced_after`, `validates_after`,
 `shares_component`, and `related_to` are soft planning/risk edges.
@@ -149,7 +170,7 @@ The user-facing question must name milestone grouping explicitly, for example:
 Record the decision:
 
 ```powershell
-node lib/pilot-evidence.js granularity-choice VeriPilotWorkspace/<req-id> --mode user --selected normal --recommended normal --reason "<user choice or summary>"
+node lib/pilot-evidence.js granularity-choice VeriPilotWorkspace/<req-id> --mode user --selected normal --recommended normal --confirmed-by user --reason "<user choice or summary>"
 ```
 
 In `--auto`, record the recommended choice with `--mode auto`. Selection
@@ -173,11 +194,20 @@ instead of hand-written toolchain calls:
 
 ```powershell
 node lib/capability-runner.js deveco.cli preflight --project <Project> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
-node lib/capability-runner.js <capability-id> <command> --project <Project> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js <capability-id> <command> --project <Project> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --lock-token <owner-token> --json
 ```
 
-With `--req-dir`, the runner records `artifacts/capability-calls.jsonl`; QA uses
-that trace to distinguish real external build/run attempts from copied files.
+With `--req-dir`, the runner records `artifacts/capability-calls.jsonl`; QA
+accepts an external build trace only when `record_source` is
+`capability-runner`, `output_validation.ok` is true, and its milestone,
+command, phase, status, and exit code all match the successful build. The
+manual `pilot-evidence.js capability-call` command deliberately writes a
+non-authoritative record.
+Automated runtime acceptance additionally requires the current milestone's
+validated runner sequence in append order: `build`, successful `run` (install/
+launch smoke test), `dump-layout` with `VERIPILOT_UI_EXPECT` set to meaningful
+literal text present in current PRD, then `screenshot`. A stale or unrelated
+screenshot cannot satisfy this gate.
 Before reporting signing, emulator/device, screenshot, or UI automation gaps,
 record `deveco.cli preflight`. Missing preflight means `not_probed`.
 `device_targets.status=no_targets` means no current hdc target is connected,
@@ -191,8 +221,8 @@ dispatch evidence, not a Skill invocation by itself.
 
 Adapters should emit `veripilot.adapter_doctor.v1` or
 `veripilot.adapter_result.v1` JSON so the trace captures exact tool versions,
-API versions, and artifact paths. If no adapter is available, require an
-external adapter to produce artifacts, then archive them manually:
+API versions, and artifact paths. If no adapter is available, manually archive
+externally produced artifacts for diagnostics and review:
 
 ```powershell
 node lib/pilot-evidence.js copy VeriPilotWorkspace/<req-id> --type build_log --source <build.log> --milestone M1
@@ -200,8 +230,19 @@ node lib/pilot-evidence.js copy VeriPilotWorkspace/<req-id> --type hap_artifact 
 node lib/pilot-evidence.js copy VeriPilotWorkspace/<req-id> --type verify_output --source <verify.log> --milestone M1
 node lib/pilot-evidence.js screenshot VeriPilotWorkspace/<req-id> --milestone M1 --source <screenshot.png>
 node lib/pilot-evidence.js test-result VeriPilotWorkspace/<req-id> --milestone M1 --source <test.log>
-node lib/pilot-evidence.js visual-deferral VeriPilotWorkspace/<req-id> --milestone M1 --mode final --text "<reason>"
+node lib/pilot-evidence.js visual-deferral VeriPilotWorkspace/<req-id> --milestone M1 --mode final --confirmed-by user --text "<explicit user-approved reason>"
 ```
+
+Manual copies, screenshots, test results, and capability-call records cannot
+satisfy the external-build capability gate by themselves. Keep QA blocked
+until a declared adapter succeeds through `capability-runner.js` with validated
+output.
+
+`prd-status.md` must retain the canonical per-SR acceptance columns
+`build-packaged`, `install-accepted`, `runtime-verified`, current conclusion,
+and evidence. Every status tier and the conclusion must pass, and the evidence
+cell must identify concrete proof; a generic one-column `build: PASS` row is not
+final acceptance.
 
 If a project path is missing, resolve it through `workspaceConfig.resolveProjectRoot()`.
 If the resolved directory is empty, look for an installed project adapter such as

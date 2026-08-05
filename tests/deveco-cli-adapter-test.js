@@ -7,6 +7,7 @@ const { spawnSync } = require("child_process");
 
 const repoRoot = path.resolve(__dirname, "..");
 const adapterPath = path.join(repoRoot, "adapters", "deveco-cli", "bin", "deveco-cli-adapter.js");
+const adapter = require(adapterPath);
 
 function tempDir(name) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
@@ -20,6 +21,26 @@ function writeFile(file, text = "") {
 function writeExecutable(file, text = "") {
   writeFile(file, text);
   fs.chmodSync(file, 0o755);
+}
+
+function hardLinksAvailable(root) {
+  const source = path.join(root, "hardlink-probe-source");
+  const linked = path.join(root, "hardlink-probe-linked");
+  fs.writeFileSync(source, "probe");
+  try {
+    fs.linkSync(source, linked);
+    fs.unlinkSync(linked);
+    fs.unlinkSync(source);
+    return true;
+  } catch (error) {
+    try { fs.unlinkSync(linked); } catch {}
+    try { fs.unlinkSync(source); } catch {}
+    if (["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"].includes(error && error.code)) {
+      console.log(`SKIP hard-link regression: ${error.code}`);
+      return false;
+    }
+    throw error;
+  }
 }
 
 function writeFakeDevecoCli(root) {
@@ -100,6 +121,82 @@ if (args[0] === "-list" && args[1] === "-details") {
 }
 process.exit(1);
 `);
+}
+
+function writeFakeHdcSdk(root) {
+  const sdk = path.join(root, "sdk");
+  const hdc = path.join(sdk, "default", "openharmony", "toolchains", "hdc");
+  writeExecutable(hdc, `#!${process.execPath}
+const fs = require("fs");
+const path = require("path");
+let args = process.argv.slice(2);
+if (process.env.FAKE_HDC_MARKER) fs.writeFileSync(process.env.FAKE_HDC_MARKER, "invoked");
+if (args[0] === "-t") args = args.slice(2);
+if (args[0] === "list" && args[1] === "targets") {
+  console.log("fake-device");
+  process.exit(0);
+}
+if (args[0] === "shell" && args.includes("snapshot_display")) {
+  const remote = args[args.length - 1];
+  if (!/veripilot-\\d+-[a-f0-9]{24}\\.jpeg$/.test(remote)) process.exit(31);
+  process.exit(0);
+}
+if (args[0] === "shell" && args.includes("dumpLayout")) {
+  const remote = args[args.length - 1];
+  if (!/veripilot-ui-\\d+-[a-f0-9]{24}\\.json$/.test(remote)) process.exit(32);
+  process.exit(0);
+}
+if (args[0] === "shell" && args.includes("uiInput")) process.exit(0);
+if (args[0] === "file" && args[1] === "recv") {
+  const remote = args[2];
+  const local = args[3];
+  const named = fs.lstatSync(local);
+  if (!named.isFile() || named.isSymbolicLink() || named.size !== 0 || named.nlink !== 1) process.exit(41);
+  if (!/^(?:screenshot|ui-layout)-\\d+-[a-f0-9]{24}\\.(?:jpeg|json)$/.test(path.basename(local))) process.exit(42);
+  if (process.env.FAKE_RECV_RACE === "hardlink") {
+    fs.unlinkSync(local);
+    fs.linkSync(process.env.FAKE_RECV_SENTINEL, local);
+    process.exit(0);
+  }
+  if (process.env.FAKE_RECV_RACE === "symlink") {
+    fs.unlinkSync(local);
+    fs.symlinkSync(process.env.FAKE_RECV_SENTINEL, local);
+    process.exit(0);
+  }
+  if (process.env.FAKE_RECV_SIZE) {
+    fs.truncateSync(local, Number(process.env.FAKE_RECV_SIZE));
+    process.exit(0);
+  }
+  if (/\\.json$/.test(remote)) {
+    fs.writeFileSync(local, JSON.stringify({ attributes: { text: "Tap Me", bounds: "[10,20][110,120]", id: "tap-button" } }));
+  } else {
+    fs.writeFileSync(local, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  }
+  process.exit(0);
+}
+process.exit(1);
+`);
+  return { sdk, hdc };
+}
+
+function runAdapter(command, artifacts, sdk, env = {}) {
+  return spawnSync(process.execPath, [adapterPath, command, "--artifacts", artifacts], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HARMONY_SDK_HOME: sdk,
+      DEVECO_SDK_HOME: sdk,
+      DEVECOCLI: path.join(path.dirname(sdk), "missing-devecocli"),
+      DEVECO_STUDIO_HOME: path.join(path.dirname(sdk), "missing-studio"),
+      PATH: "",
+      ...env
+    }
+  });
+}
+
+function parseAdapterOutput(result) {
+  return JSON.parse(String(result.stdout || "").trim());
 }
 
 function runNodeScript(script, env = {}) {
@@ -204,6 +301,185 @@ console.log(JSON.stringify({
   assert(out.linux.includes("/opt/Huawei/DevEco Studio"));
 }
 
+function testPreflightToolchainPreservesPartialCliStatus() {
+  const status = adapter.toolchainStatus({
+    devecocli: "/tmp/devecocli",
+    tools: [{ name: "devecocli", path: "/tmp/devecocli", status: "partial", commands: ["build"] }],
+    devecoSurface: { commands: ["build"] }
+  });
+  assert.strictEqual(status.devecocli.status, "partial");
+  assert.strictEqual(status.devecocli.version, null);
+}
+
+function testDoctorAdvertisesOnlyIndependentlyUsableCliCommands() {
+  const root = tempDir("vp-deveco-partial-doctor");
+  try {
+    const cli = path.join(root, "partial-devecocli.js");
+    writeFile(cli, `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args.includes("--version")) { console.log("9.9.9"); process.exit(0); }
+if (args.includes("--help")) { console.log("Commands:\\n  build"); process.exit(0); }
+process.exit(0);
+`);
+    const result = spawnSync(process.execPath, [adapterPath, "doctor"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      env: { ...process.env, DEVECOCLI: cli, DEVECO_STUDIO_HOME: path.join(root, "missing-studio"), PATH: "" }
+    });
+    const out = parseJsonOutput(result);
+    assert.strictEqual(out.status, "partial");
+    assert(out.capabilities.includes("build"));
+    assert(out.capabilities.includes("clean"));
+    assert(!out.capabilities.includes("create"));
+    assert(!out.capabilities.includes("run"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function testWriteLogRejectsSymlinkDestinations() {
+  if (process.platform === "win32") return;
+  const root = tempDir("vp-deveco-log-symlink");
+  try {
+    const artifacts = path.join(root, "artifacts");
+    const outside = path.join(root, "outside.log");
+    fs.mkdirSync(artifacts);
+    fs.writeFileSync(outside, "preserve me");
+    fs.symlinkSync(outside, path.join(artifacts, "build.log"));
+    assert.throws(() => adapter.writeLog(artifacts, "build.log", "overwrite"), /symlink/i);
+    assert.strictEqual(fs.readFileSync(outside, "utf8"), "preserve me");
+
+    const linkedArtifacts = path.join(root, "linked-artifacts");
+    fs.symlinkSync(artifacts, linkedArtifacts, "dir");
+    assert.throws(() => adapter.writeLog(linkedArtifacts, "other.log", "outside"), /regular.*directory/i);
+    assert.strictEqual(fs.existsSync(path.join(artifacts, "other.log")), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function testWriteLogRejectsHardLinkDestinations() {
+  const root = tempDir("vp-deveco-log-hardlink");
+  try {
+    if (!hardLinksAvailable(root)) return;
+    const artifacts = path.join(root, "artifacts");
+    const sentinel = path.join(root, "sentinel.log");
+    fs.mkdirSync(artifacts);
+    fs.writeFileSync(sentinel, "preserve me");
+    fs.linkSync(sentinel, path.join(artifacts, "run.log"));
+    assert.throws(() => adapter.writeLog(artifacts, "run.log", "overwrite"), /hard link/i);
+    assert.strictEqual(fs.readFileSync(sentinel, "utf8"), "preserve me");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function testHdcReceivesUseReservedRandomSingleLinkTargets() {
+  const root = tempDir("vp-deveco-hdc-reserved");
+  try {
+    const { sdk } = writeFakeHdcSdk(root);
+    const artifacts = path.join(root, "artifacts");
+    const seen = new Set();
+    for (const [command, extraEnv, expectedType, prefix, extension] of [
+      ["screenshot", {}, "app_screenshot", "screenshot", "jpeg"],
+      ["dump-layout", { VERIPILOT_UI_EXPECT: "Tap Me" }, "verify_output", "ui-layout", "json"],
+      ["click-by-layout", { VERIPILOT_UI_TEXT: "Tap Me" }, "verify_output", "ui-layout", "json"]
+    ]) {
+      const result = runAdapter(command, artifacts, sdk, extraEnv);
+      assert.strictEqual(result.status, 0, `${result.stdout}\n${result.stderr}`);
+      const out = parseAdapterOutput(result);
+      assert.strictEqual(out.status, "ok");
+      const artifact = out.artifacts.find(item => item.type === expectedType && new RegExp(`^${prefix}-`).test(path.basename(item.path)));
+      assert(artifact, `${command} did not return its received artifact: ${JSON.stringify(out.artifacts)}`);
+      const name = path.basename(artifact.path);
+      assert.match(name, new RegExp(`^${prefix}-\\d+-[a-f0-9]{24}\\.${extension}$`));
+      assert(!seen.has(name), `receive target was reused: ${name}`);
+      seen.add(name);
+      const stat = fs.lstatSync(artifact.path);
+      assert(stat.isFile() && !stat.isSymbolicLink());
+      assert.strictEqual(stat.nlink, 1);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function testHdcCommandsRejectSymlinkArtifactDirectoriesBeforeInvocation() {
+  if (process.platform === "win32") return;
+  const root = tempDir("vp-deveco-hdc-artifacts-symlink");
+  try {
+    const { sdk } = writeFakeHdcSdk(root);
+    const outside = path.join(root, "outside");
+    const linkedArtifacts = path.join(root, "linked-artifacts");
+    const marker = path.join(root, "hdc-invoked");
+    fs.mkdirSync(outside);
+    fs.symlinkSync(outside, linkedArtifacts, "dir");
+    const result = runAdapter("screenshot", linkedArtifacts, sdk, { FAKE_HDC_MARKER: marker });
+    assert.notStrictEqual(result.status, 0);
+    assert.match(parseAdapterOutput(result).errors.join("\n"), /artifacts directory.*symlink/i);
+    assert.strictEqual(fs.existsSync(marker), false, "HDC must not run before the artifacts directory is validated");
+    assert.deepStrictEqual(fs.readdirSync(outside), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function testHdcReceiveRejectsHardLinkAndSymlinkRaces() {
+  const root = tempDir("vp-deveco-hdc-receive-race");
+  try {
+    const { sdk } = writeFakeHdcSdk(root);
+    const sentinel = path.join(root, "sentinel.jpeg");
+    fs.writeFileSync(sentinel, "preserve me");
+    const races = [];
+    if (hardLinksAvailable(root)) races.push("hardlink");
+    if (process.platform !== "win32") races.push("symlink");
+    for (const race of races) {
+      const artifacts = path.join(root, `artifacts-${race}`);
+      const result = runAdapter("screenshot", artifacts, sdk, {
+        FAKE_RECV_RACE: race,
+        FAKE_RECV_SENTINEL: sentinel
+      });
+      assert.notStrictEqual(result.status, 0, `${race} receive race should fail`);
+      const out = parseAdapterOutput(result);
+      assert.strictEqual(out.status, "failed");
+      assert(out.artifacts.every(item => item.type !== "app_screenshot"));
+      assert.strictEqual(fs.readFileSync(sentinel, "utf8"), "preserve me");
+      assert.match(fs.readFileSync(path.join(artifacts, "screenshot.log"), "utf8"), /unsafe HDC receive destination|exit_code=1/i);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function testHdcReceiveRejectsOversizedArtifactsBeforeClaimingOrReading() {
+  const root = tempDir("vp-deveco-hdc-receive-size");
+  try {
+    const { sdk } = writeFakeHdcSdk(root);
+    for (const [command, size, forbiddenName, extraEnv] of [
+      ["screenshot", 64 * 1024 * 1024 + 1, /^screenshot-/, {}],
+      ["dump-layout", 16 * 1024 * 1024 + 1, /^ui-layout-/, { VERIPILOT_UI_EXPECT: "Tap Me" }]
+    ]) {
+      const artifacts = path.join(root, `artifacts-${command}`);
+      const result = runAdapter(command, artifacts, sdk, { ...extraEnv, FAKE_RECV_SIZE: String(size) });
+      assert.notStrictEqual(result.status, 0, `${command} oversized receive should fail`);
+      const out = parseAdapterOutput(result);
+      assert.strictEqual(out.status, "failed");
+      assert(out.artifacts.every(item => !forbiddenName.test(path.basename(item.path))), JSON.stringify(out.artifacts));
+      const log = fs.readFileSync(path.join(artifacts, `${command}.log`), "utf8");
+      assert.match(log, /exceeds .* bytes|exit_code=1/i);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function testWindowsBatchArgumentsRejectCmdExpansion() {
+  assert.strictEqual(adapter.quoteWindowsShellArg("C:\\Program Files\\DevEco\\devecocli.cmd"), '"C:\\Program Files\\DevEco\\devecocli.cmd"');
+  for (const unsafe of ["%PATH%", "!DELAYED!", "x&whoami", "x|whoami", "x^y", "x\"y", "x\ny"]) {
+    assert.throws(() => adapter.quoteWindowsShellArg(unsafe), /cmd\.exe/);
+  }
+}
+
 function testPreflightFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails() {
   const root = tempDir("vp-deveco-emulator-fallback");
   const artifacts = path.join(root, "artifacts");
@@ -267,6 +543,15 @@ const tests = [
   testMacAppRootEnvNormalizesToContentsAndFindsTools,
   testMacStudioSearchPathsDiscoverFixtureWithoutProjectCoupling,
   testPlatformDefaultStudioCandidatesKeepWindowsAndAddMac,
+  testPreflightToolchainPreservesPartialCliStatus,
+  testDoctorAdvertisesOnlyIndependentlyUsableCliCommands,
+  testWriteLogRejectsSymlinkDestinations,
+  testWriteLogRejectsHardLinkDestinations,
+  testHdcReceivesUseReservedRandomSingleLinkTargets,
+  testHdcCommandsRejectSymlinkArtifactDirectoriesBeforeInvocation,
+  testHdcReceiveRejectsHardLinkAndSymlinkRaces,
+  testHdcReceiveRejectsOversizedArtifactsBeforeClaimingOrReading,
+  testWindowsBatchArgumentsRejectCmdExpansion,
   testPreflightFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails,
   testEmulatorListFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails
 ];

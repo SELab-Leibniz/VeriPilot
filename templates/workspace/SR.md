@@ -11,7 +11,7 @@
 
 - **描述**: {{动词开头，一句话描述单一职责；写明挂接点或用户可见入口。}}
 - **验收标准**:
-  1. {{可观察验收结果}}；预期验收级别: build-signed / install-accepted / runtime-verified；取证锚点: {{PRDCHECK_MARK}}
+  1. {{可观察验收结果}}；预期验收级别: build-packaged / install-accepted / runtime-verified；取证锚点: {{PRDCHECK_MARK}}
   2. {{必要时补充第二条；不需要则删除本行。}}
 - **依赖**: 无
 - **优先级**: P1
@@ -24,7 +24,7 @@
 
 - **描述**: {{动词开头，一句话描述单一职责。}}
 - **验收标准**:
-  1. {{可观察验收结果}}；预期验收级别: build-signed / install-accepted / runtime-verified；取证锚点: {{PRDCHECK_MARK}}
+  1. {{可观察验收结果}}；预期验收级别: build-packaged / install-accepted / runtime-verified；取证锚点: {{PRDCHECK_MARK}}
 - **依赖**: SR-1 / 无
 - **优先级**: P2
 - **外部条件**: {{AGC 配置 / 真机 / 模拟器 / 外部服务 / 无}}
@@ -36,7 +36,7 @@
 
 | 类型 | 约束 | 验收方式 | 关联 SR |
 |---|---|---|---|
-| 性能 | {{启动、列表、交互或构建性能要求。}} | {{build-signed / runtime-verified / 人工验收}} | {{SR_ID}} |
+| 性能 | {{启动、列表、交互或构建性能要求。}} | {{build-packaged / runtime-verified / 人工验收}} | {{SR_ID}} |
 | 无障碍 | {{可访问名称、焦点、朗读、触控区域等。}} | {{源码检查 / 截图 / 运行验收}} | {{SR_ID}} |
 | 安全/隐私 | {{敏感数据、权限触发、拒绝降级。}} | {{权限矩阵 / 静态检查 / 人工确认}} | {{SR_ID}} |
 | 兼容性 | {{设备、横竖屏、系统版本、离线状态。}} | {{构建 / 安装 / 运行验收}} | {{SR_ID}} |

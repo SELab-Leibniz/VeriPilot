@@ -2,11 +2,11 @@
 
 > 当前 milestone: {{MILESTONE_ID}}
 > 更新时间: {{GENERATED_AT}}
-> 状态符号: ✅ 自动验证 / 🟢 实现并达到 build-signed / ⏸️ 外部阻塞且已说明 / ❌ 未完成或失败
+> 状态符号: ✅ 自动验证 / 🟢 实现并达到 build-packaged / ⏸️ 外部阻塞且已说明 / ❌ 未完成或失败
 
 ## {{MILESTONE_ID}} {{MILESTONE_TITLE}}
 
-| SR | PRD §6 验收标准镜像 | build-signed | install-accepted | runtime-verified | 当前结论 | 证据 |
+| SR | PRD §6 验收标准镜像 | build-packaged | install-accepted | runtime-verified | 当前结论 | 证据 |
 |---|---|---|---|---|---|---|
 | SR-1 | {{逐字镜像 PRD §6 验收标准}}；取证锚点: {{PRDCHECK_MARK}} | ❌ {{构建签名证据或缺口}} | ⏸️ {{安装证据或阻塞原因}} | ⏸️ {{运行截图/hilog/UI 证据或阻塞原因}} | ❌ 未完成 | {{artifacts 路径、源码行号、日志行号或“待补”。}} |
 | SR-2 | {{逐字镜像 PRD §6 验收标准}}；取证锚点: {{PRDCHECK_MARK}} | ❌ {{构建签名证据或缺口}} | ⏸️ {{安装证据或阻塞原因}} | ⏸️ {{运行截图/hilog/UI 证据或阻塞原因}} | ❌ 未完成 | {{artifacts 路径、源码行号、日志行号或“待补”。}} |
@@ -31,7 +31,7 @@
 
 | 类别 | 路径 | 状态 | 说明 |
 |---|---|---|---|
-| signed_hap | `artifacts/{{MILESTONE_ID_LOWER}}-entry-default-signed.hap` | ❌ | {{缺失或已归档说明。}} |
+| hap_artifact | `artifacts/{{MILESTONE_ID_LOWER}}-entry-default-hap-artifact.hap` | ❌ | {{缺失或已归档说明。}} |
 | build_log | `artifacts/{{MILESTONE_ID_LOWER}}-build.log` | ❌ | {{BUILD SUCCESSFUL、HAP 路径、exit code 等。}} |
 | verify_output | `artifacts/{{MILESTONE_ID_LOWER}}-verify-output.log` | ❌ | {{verify-app 或签名校验输出。}} |
 | stage_task_summary | `artifacts/{{MILESTONE_ID_LOWER}}-milestone-summary.md` | ❌ | {{阶段任务总结。}} |

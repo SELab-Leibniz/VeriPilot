@@ -68,7 +68,7 @@
     "run": {
       "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "run", "--project", "${project}", "--artifacts", "${artifacts}"],
       "side_effects": ["device_io", "write_project_build_cache", "write_artifacts"],
-      "evidence": ["build_log", "verify_output", "hap_artifact"],
+      "evidence": ["build_log", "verify_output", "test_results"],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "device-list": {

@@ -1,74 +1,89 @@
 # VeriPilot
 
-[中文](#中文) | [English Quick Start](#english-quick-start)
+VeriPilot is a Claude Code plugin for turning a HarmonyOS or ArkTS app request into a reviewable, milestone-based, evidence-backed delivery workflow.
 
-## 中文
+It coordinates requirement refinement, SR decomposition, Kit selection, implementation contracts, scoped code changes, machine review, build evidence, and milestone acceptance. It deliberately keeps project creation, compilation, installation, device control, and signing behind declared external adapters.
 
-VeriPilot 是一个 Claude Code 插件，帮助你把 ArkTS App 需求拆成可审阅、可验证的开发流程。
+## What VeriPilot provides
 
-### 你可以用它做什么
+- A collaborative workflow from a short request to `IR.md`, `SR.md`, `PilotPlan.md`, `kit-map.md`, and `PRD.md`.
+- Explicit human approval gates for requirement and plan revisions.
+- Four-role machine review before implementation.
+- A normalized milestone/SR relationship graph with hard and soft dependency semantics.
+- Per-milestone scope checks that prevent future work from leaking into the current slice.
+- Build, install, runtime, screenshot, and test evidence tied to the current plan, PRD, project, and source revision.
+- Append-only Skill, agent, capability, evidence, and runtime traces.
+- Safe project locking for mutating adapter calls.
+- Portable Node.js regression tests plus an optional PowerShell compatibility suite.
 
-- 从一句需求生成 IR / SR / PRD / PilotPlan。
-- 让 Claude Code 按 milestone 逐步实现和验收。
-- 记录 Kit 选型、证据和状态信息。
+VeriPilot does not install DevEco Studio, DevEco CLI, or VeriKit. It also does not treat a copied artifact, a debug package, or a handwritten log as proof that a validated build or runtime check occurred.
 
-### 它不是什么
+## Delivery model
 
-- 不替你安装 DevEco Studio。
-- 不替你安装 DevEco CLI。
-- 不替你安装 VeriKit。
+The workflow uses three human-facing sources of truth:
 
-### 适合谁
+| File | Purpose |
+| --- | --- |
+| `IR.md` | Product intent, constraints, assumptions, and acceptance boundaries |
+| `PilotPlan.md` | Milestone grouping and the user-reviewed delivery plan |
+| `PRD.md` | Exact implementation contract, file mapping, permissions, data keys, and acceptance text |
 
-- 想用 Claude Code 辅助 HarmonyOS App 开发的人。
-- 想要交互式完善需求、拆解需求，并逐里程碑完成 App 开发的人。
+Machine-readable state, relationship data, proofs, and evidence live beside those documents. Approvals are bound to exact artifact revisions. If an approved document or the project source changes, dependent evidence becomes stale and the corresponding gate must be run again.
 
-### 开始前准备
+The main workflow is:
 
-请先准备好这些工具：
+1. `IR_generation_loop` — create, review, and explicitly confirm the intent requirement.
+2. `plan_loop` — derive SRs, choose milestone granularity, create the plan, and validate relationships.
+3. `selection_loop` — use VeriKit to recall and select the appropriate HarmonyOS Kits for each SR.
+4. `contract_loop` — create and validate the implementation-ready PRD.
+5. `build_loop` — implement only the SRs owned by the current milestone.
+6. `qa_loop` — validate scope, static gates, build lineage, tests, runtime evidence, and visual acceptance.
 
-1. Claude Code
-2. Node.js 20+
-3. DevEco Studio
-4. DevEco CLI
-5. VeriKit
-6. 一个已经创建好的 HarmonyOS 项目目录
+Only `requires` is a hard dependency. `sequenced_after`, `validates_after`, `shares_component`, and `related_to` describe ordering or risk without blocking an independently implementable milestone.
 
-### 安装 DevEco Studio
+## Requirements
 
-从华为开发者网站安装 DevEco Studio，注册开发者账号并下载好模拟器。
+- Claude Code with plugin support
+- Node.js 20 or newer
+- DevEco Studio 6.1 or newer
+- DevEco CLI with the `create`, `build`, and `run` commands
+- VeriKit
+- An existing HarmonyOS project, or a separate empty target directory for adapter-driven project creation
 
-安装后，后面的自检命令会尝试发现 DevEco Studio。
+A connected device or emulator is needed only when the workflow must collect installation, runtime, layout, or screenshot evidence.
 
-### 安装 DevEco CLI
+## Install the prerequisites
 
-在系统终端里运行：
+### DevEco Studio
+
+Install DevEco Studio from Huawei Developer, configure the HarmonyOS SDK, and create an emulator or connect a device when runtime verification is required. VeriPilot's doctor command attempts to discover the normal installation locations; alternatively, set `DEVECO_STUDIO_HOME`.
+
+### DevEco CLI
+
+Run the following in a system terminal:
 
 ```sh
-# 查看原有的源，方便后面恢复源
+# Save the current registry value if you may want to restore it later.
 npm config get registry
-# 设置npm官方源
 npm config set registry https://registry.npmjs.org/
 npm install -g @deveco/deveco-cli@latest
 devecocli --version
 ```
 
-Windows PowerShell 如果提示 `npm.ps1` 找不到 `npm-cli.js`，请改用：
+If Windows PowerShell resolves a broken `npm.ps1`, use the command shim instead:
 
 ```powershell
-# 查看原有的源，方便后面恢复源
 npm.cmd config get registry
-# 设置npm官方源
 npm.cmd config set registry https://registry.npmjs.org/
 npm.cmd install -g @deveco/deveco-cli@latest
 devecocli --version
 ```
 
-如果 `devecocli --version` 不能输出版本，请先修复 DevEco CLI 或 PATH。
+If `devecocli --version` does not print a version, repair the installation or `PATH` before continuing. You can also set `DEVECOCLI` to the executable path.
 
-### 安装 VeriKit
+### VeriKit
 
-在 Claude Code 里运行：
+Run these commands inside Claude Code:
 
 ```text
 /plugin marketplace add rshu/VeriKit
@@ -77,166 +92,11 @@ devecocli --version
 /plugin list
 ```
 
-`/plugin list` 里应能看到已启用的 `verikit`；显示为 user scope 或当前项目的 project scope 都可以。
+The final command should show an enabled `verikit` plugin in user scope or the current project scope. For local development, VeriPilot can also resolve `VERIKIT_CLI`, a sibling `../VeriKit` checkout, or a `verikit` executable on `PATH`.
 
-### 安装 VeriPilot
+## Install VeriPilot
 
-在 Claude Code 里运行：
-
-```text
-/plugin marketplace add SELab-Leibniz/VeriPilot
-/plugin install veripilot@veripilot-local
-/reload-plugins
-/plugin list
-```
-
-`/plugin list` 里应能看到 `veripilot`。
-
-### 第一次自检
-
-在 Claude Code 里运行：
-
-```text
-/veripilot:veripilot-doctor
-```
-
-自检会检查：
-
-- VeriKit 是否可用。
-- DevEco Studio 是否可发现。
-- DevEco CLI 是否可用。
-
-如果结果是 `ok` 或某项显示 `available`，说明这一项已准备好。
-如果结果是 `missing`、`blocked` 或某项没有路径，请先按输出里的 install hint 修复环境。
-
-### 跑第一个需求
-
-先用 DevEco Studio 或 DevEco CLI 创建好 HarmonyOS 项目。
-然后在 Claude Code 中打开这个 HarmonyOS 项目目录。
-
-然后运行：
-
-```text
-/veripilot:pilot "请实现一个待办功能，包含增加和删除任务"
-```
-
-默认情况下，VeriPilot 会把 Claude Code 当前打开的目录当作 HarmonyOS 项目目录。
-
-DevEco CLI 创建项目要求目标目录为空，而 Claude Code 启动后会生成 `.claude`、`VeriPilotWorkspace` 等运行态目录，容易造成创建阻塞。
-建议先自行创建 HarmonyOS 项目，再在该项目目录中打开 Claude Code；需求中也不要要求创建空项目或新 HarmonyOS 项目。
-
-### 过程中怎么回复
-
-常用命令只有这几个：
-
-```text
-/veripilot:pilot "一句话需求或者需求文档路径"
-/veripilot:pilot approve
-/veripilot:pilot feedback "用户反馈"
-/veripilot:veripilot-doctor
-```
-
-- `approve`：同意当前阶段，继续下一步。
-- `"用户反馈"`：告诉 VeriPilot 你想修改哪里。
-
-示例：
-
-```text
-/veripilot:pilot "请根据 requirements.md 创建一个记账 App"
-```
-
-其他操作按 Agent 的交互提醒回复即可。
-
-### 产物在哪里
-
-VeriPilot 会把过程产物写到：
-
-```text
-VeriPilotWorkspace/<req-id>/
-```
-
-`<req-id>` 是每次需求的编号。
-
-## English Quick Start
-
-VeriPilot is a Claude Code plugin that helps turn ArkTS app requirements into a reviewable and verifiable development workflow.
-
-### What You Can Do With It
-
-- Generate IR / SR / PRD / PilotPlan from a short request.
-- Let Claude Code implement and verify the app milestone by milestone.
-- Record Kit selection, evidence, and workflow state.
-
-### What It Does Not Do
-
-- It does not install DevEco Studio for you.
-- It does not install DevEco CLI for you.
-- It does not install VeriKit for you.
-
-### Who It Is For
-
-- Developers who want to use Claude Code for HarmonyOS app development.
-- Users who want an interactive workflow for refining requirements, splitting work, and completing an app milestone by milestone.
-
-### Before You Start
-
-Prepare these tools first:
-
-1. Claude Code
-2. Node.js 20+
-3. DevEco Studio
-4. DevEco CLI
-5. VeriKit
-6. An already-created HarmonyOS project directory
-
-### Install DevEco Studio
-
-Install DevEco Studio from Huawei Developer, and register your developer account and download the emulator first.
-
-After installation, the doctor command below will try to discover DevEco Studio.
-
-### Install DevEco CLI
-
-Run this in your system terminal:
-
-```sh
-# 查看原有的源，方便后面恢复源
-npm config get registry
-# 设置npm官方源
-npm config set registry https://registry.npmjs.org/
-npm install -g @deveco/deveco-cli@latest
-devecocli --version
-```
-
-If Windows PowerShell reports that `npm.ps1` cannot find `npm-cli.js`, use:
-
-```powershell
-# 查看原有的源，方便后面恢复源
-npm.cmd config get registry
-# 设置npm官方源
-npm.cmd config set registry https://registry.npmjs.org/
-npm.cmd install -g @deveco/deveco-cli@latest
-devecocli --version
-```
-
-If `devecocli --version` does not print a version, fix DevEco CLI or PATH first.
-
-### Install VeriKit
-
-Run this inside Claude Code:
-
-```text
-/plugin marketplace add rshu/VeriKit
-/plugin marketplace list
-/plugin install verikit@verikit-local
-/plugin list
-```
-
-`/plugin list` should show an enabled `verikit`; user scope or the current project scope is fine.
-
-### Install VeriPilot
-
-Run this inside Claude Code:
+Run these commands inside Claude Code:
 
 ```text
 /plugin marketplace add SELab-Leibniz/VeriPilot
@@ -245,11 +105,11 @@ Run this inside Claude Code:
 /plugin list
 ```
 
-`/plugin list` should show `veripilot`.
+The plugin list should show `veripilot` as enabled.
 
-### First Check
+## Verify the installation
 
-Run this inside Claude Code:
+From the HarmonyOS project opened in Claude Code, run:
 
 ```text
 /veripilot:veripilot-doctor
@@ -257,61 +117,210 @@ Run this inside Claude Code:
 
 The doctor checks:
 
-- VeriKit availability.
-- DevEco Studio discovery.
-- DevEco CLI availability.
+- whether VeriKit resolves to a runnable CLI and reports a version;
+- whether DevEco Studio is discoverable;
+- whether DevEco CLI is available and exposes the required command surface.
 
-If the overall status is `ok`, or an item says `available`, that part is ready.
-If the status is `missing`, `blocked`, or a tool path is empty, follow the install hint in the output first.
+An `ok` result means all required tools were found. A `missing`, `partial`, or `blocked` result includes an installation hint for the unresolved component.
 
-### Run Your First Request
+For a machine-readable result from a repository checkout, run:
 
-Create the HarmonyOS project first with DevEco Studio or DevEco CLI.
-Then open that HarmonyOS project directory in Claude Code.
-
-Then run:
-
-```text
-/veripilot:pilot "Implement a todo feature with add and delete task actions"
+```sh
+npm run doctor -- --json
 ```
 
-By default, VeriPilot uses the current Claude Code project directory as the HarmonyOS project directory.
+## Quick start
 
-DevEco CLI project creation requires an empty target directory, while starting Claude Code may create runtime directories such as `.claude` and `VeriPilotWorkspace`, which can block creation.
-Create the HarmonyOS project yourself first, then open Claude Code in that project directory; do not ask VeriPilot to create an empty or new HarmonyOS project in the request.
+The simplest setup is to create a HarmonyOS project in DevEco Studio first, then open that project directory in Claude Code.
 
-### How To Reply During The Workflow
-
-The beginner command surface is intentionally small:
+Start a request:
 
 ```text
-/veripilot:pilot "<one-sentence request or requirement file path>"
+/veripilot:pilot "Implement a todo feature with add and delete actions"
+```
+
+At each human gate, use one of the actions shown by VeriPilot. The common commands are:
+
+```text
 /veripilot:pilot approve
-/veripilot:pilot feedback "<your feedback>"
-/veripilot:veripilot-doctor
+/veripilot:pilot feedback "Change the requirement or plan in this way"
+/veripilot:pilot status
+/veripilot:pilot resume
+/veripilot:pilot back contract_loop
+/veripilot:pilot pause
 ```
 
-- `approve`: accept the current stage and continue.
-- `"<your feedback>"`: tell VeriPilot what you want changed.
+Only an explicit `/veripilot:pilot approve` approves a human gate. Repeating the original request, saying “continue,” or providing no response does not count as approval.
 
-Example:
+To run with bounded automatic acceptance attempts and recorded assumptions:
 
 ```text
-/veripilot:pilot "Create a budgeting app from requirements.md"
+/veripilot:pilot --auto "Implement a todo feature with add and delete actions"
 ```
 
-For anything else, follow the Agent's interactive prompt.
+Automatic mode still uses revision-bound proofs, review gates, source binding, and a configurable acceptance-attempt limit. It does not convert a missing tool, device, or required user decision into success.
 
-### Where Outputs Go
+## Project and workspace paths
 
-VeriPilot writes workflow artifacts to:
+By default, the directory opened in Claude Code is both the target HarmonyOS project and the base for:
 
 ```text
 VeriPilotWorkspace/<req-id>/
 ```
 
-`<req-id>` is the request id for each run.
+Each request directory contains its documents, machine state, relationship graph, trace files, evidence, QA report, and generated navigation README.
+
+Advanced users can set separate paths in `.veripilotrc.json` at the Claude project root:
+
+```json
+{
+  "projectRoot": "./MyHarmonyApp",
+  "workspaceRoot": "./VeriPilotWorkspace"
+}
+```
+
+Relative values are resolved from the Claude project root. The equivalent environment variables are `VERIPILOT_PROJECT_ROOT` and `VERIPILOT_WORKSPACE_ROOT`.
+
+When using the `deveco.cli create` adapter, the project target must not exist or must be completely empty. Do not point creation at a directory that already contains `.claude`, `VeriPilotWorkspace`, or other runtime files. Project creation locks the target's parent first, then switches to a lock inside the new project.
+
+## User commands
+
+| Command | Purpose |
+| --- | --- |
+| `/veripilot:pilot <request>` | Start the complete collaborative delivery workflow |
+| `/veripilot:pilot approve` | Explicitly approve the current human gate |
+| `/veripilot:pilot feedback <text>` | Revise the current loop's artifact without approving it |
+| `/veripilot:pilot status` | Show the current loop, milestone, review status, evidence, and blockers |
+| `/veripilot:pilot resume` | Resume the current request from authoritative state |
+| `/veripilot:pilot back <loop>` | Return to a named loop for revision |
+| `/veripilot:pilot pause` | Stop automatic progress and preserve resumable state |
+| `/veripilot:select <request>` | Produce a lightweight VeriKit selection report without changing code |
+| `/veripilot:veripilot-status` | List registered requests and their current status |
+| `/veripilot:veripilot-doctor` | Check VeriKit, DevEco Studio, and DevEco CLI |
+
+`/veripilot:ir` and `/veripilot:verikit-route` are lower-level component and diagnostic commands. The user-facing continuation path for a collaborative run is always `/veripilot:pilot ...`.
+
+## Evidence and acceptance
+
+VeriPilot distinguishes three acceptance tiers rather than treating a successful compile as complete delivery:
+
+| Tier | Meaning |
+| --- | --- |
+| `build-packaged` | A declared adapter produced a structurally valid HAP and successful build log for the current source revision |
+| `install-accepted` | Validated installation or launch output is present for that build lineage |
+| `runtime-verified` | Current runtime tests and visual evidence satisfy the milestone's acceptance contract |
+
+QA accepts authoritative external build records only when they were written by `capability-runner.js`, the adapter output matches its declared schema, and the record is bound to the current milestone, approved plan, PRD, project path, and project-source hash.
+
+Automated visual acceptance requires the current append-order sequence:
+
+1. `build`
+2. successful `run` with archived test results
+3. `dump-layout` with `VERIPILOT_UI_EXPECT` set to meaningful literal text declared in the current milestone or SR row of the PRD acceptance section
+4. `screenshot`
+
+Generic values such as `button`, `text`, or `page` are not valid UI proof. A stale build, unrelated layout, old screenshot, manually forged capability record, or copied file cannot satisfy the gate.
+
+When runtime capture is genuinely unavailable, an explicit user-confirmed visual deferral may produce `visual_deferred`. This preserves a milestone-scoped acceptance debt; it does not claim `runtime-verified` and must be resolved with current runtime evidence later.
+
+## External adapter boundary
+
+Core VeriPilot owns orchestration and verification. External capability manifests own project creation, build, clean, run, install, layout capture, screenshots, and toolchain discovery.
+
+From a repository checkout, inspect the installed capabilities with:
+
+```sh
+node lib/capability-registry.js list --json
+node lib/capability-registry.js doctor deveco.cli --json
+node lib/capability-runner.js deveco.cli preflight --project <project> --req-dir <request-dir> --artifacts <request-dir>/artifacts/external --milestone M1 --archive-evidence --json
+```
+
+Mutating calls such as `create`, `build`, `clean`, and `run` require a live v2 project lock owned by the current request. The lock token returned by `lock.js acquire` must be passed to the capability runner. A bounded lease can be recovered only after its deadline and only when the recorded owner process is no longer alive; a live owner is never displaced.
+
+Do not remove `.veripilot.lock` manually. Inspect, release, or recover it through `lib/lock.js`.
+
+## Integrity guarantees
+
+The deterministic checks are designed to fail closed:
+
+- State files must be regular, single-link, non-symlink files containing JSON objects.
+- State and evidence reads validate file identity around the read to detect path swaps.
+- Authoritative state commits use revision checks plus a serialized, dead-owner-recoverable transaction lock to prevent lost updates.
+- Artifact writes use randomized, exclusive temporary files and atomic replacement.
+- Append-only traces reject symlink and hard-link destinations.
+- Binary HAP, PNG, JPEG, and WebP evidence is checked semantically rather than by filename alone.
+- Project source hashes include path and content, while excluding only recognized workflow, dependency, cache, and generated-build locations.
+- Human and automatic approvals carry their exact provenance and allowed run interval.
+- Review verdicts are tied to deterministic prompt bytes and the reviewed artifact revision.
+- Final completion requires accepted milestone state plus current, source-bound QA evidence.
+
+These controls make evidence auditable; they do not replace review of the generated application, its privacy behavior, security design, or release-signing configuration.
+
+## Repository layout
+
+```text
+.claude-plugin/       Claude Code plugin and marketplace metadata
+adapters/             Bundled external capability adapters
+agents/               Implementation and machine-review agent definitions
+commands/             Claude Code slash-command instructions
+hooks/                Optional Claude Code settings fragment
+lib/                  Deterministic workflow, integrity, state, and evidence tools
+schemas/              Adapter and capability JSON schemas
+skills/               VeriPilot workflow skills
+templates/            Request, contract, state, and evidence templates
+tests/                Portable and PowerShell regression suites
+```
+
+All command-line helpers in `lib/` support `--help`.
+
+## Development and tests
+
+Install no runtime dependencies; the core uses Node.js built-ins. Run the portable suite with:
+
+```sh
+npm test
+```
+
+This always runs the JavaScript regression suites and also runs `tests/framework-test.ps1` when `pwsh` or `powershell` is available.
+
+To require the PowerShell compatibility suite:
+
+```sh
+npm run test:full
+```
+
+`test:full` intentionally fails when no supported PowerShell executable is installed. Before publishing, also verify package contents:
+
+```sh
+npm pack --dry-run
+```
+
+## Troubleshooting
+
+### The doctor cannot find VeriKit
+
+Confirm that `/plugin list` shows an enabled `verikit`, or set `VERIKIT_CLI` to its CLI entry point. A sibling `../VeriKit` checkout and a `verikit` executable on `PATH` are also supported for development.
+
+### DevEco CLI is installed but unavailable
+
+Run `devecocli --version` in the same environment that launches Claude Code. If necessary, set `DEVECOCLI` to the executable path. On Windows, use `npm.cmd` if PowerShell selects a broken `npm.ps1`.
+
+### Project creation is rejected
+
+Use a separate nonexistent or completely empty target. A current Claude project that already contains plugin or workspace files is intentionally not considered an empty project target.
+
+### Build or run reports a lock error
+
+Check the lock with `node lib/lock.js check <project> --json`. Resume or release it with the recorded request and owner token. Do not overwrite the lock file.
+
+### QA reports stale evidence
+
+Re-run the declared adapter sequence after the latest change to `PilotPlan.md`, `PRD.md`, or project source. Then collect current test, layout, screenshot, and human confirmation evidence as required.
+
+### No device target is available
+
+A `no_targets` preflight result means that `hdc` currently sees no device or emulator. It does not mean the host lacks emulator support. Start or connect a target, then repeat the runtime evidence sequence.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+VeriPilot is released under the [MIT License](LICENSE).

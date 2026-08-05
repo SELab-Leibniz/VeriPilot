@@ -27,7 +27,7 @@ Loop: build_loop -> qa_loop
 
 - build_log: artifacts/{{MILESTONE_ID_LOWER}}-build.log
 - verify_output: artifacts/{{MILESTONE_ID_LOWER}}-verify-output.log
-- signed_hap: artifacts/{{MILESTONE_ID_LOWER}}-entry-default-signed.hap
+- hap_artifact: artifacts/{{MILESTONE_ID_LOWER}}-entry-default-hap-artifact.hap
 
 ## Acceptance Notes
 

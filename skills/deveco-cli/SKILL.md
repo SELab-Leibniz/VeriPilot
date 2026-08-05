@@ -12,7 +12,7 @@ emulators directly. Route those actions through:
 ```powershell
 node lib/capability-registry.js list --json
 node lib/capability-registry.js doctor deveco.cli --json
-node lib/capability-runner.js deveco.cli <command> --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli <command> --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence [--lock-token <owner-token>] --json
 ```
 
 `--project` is optional for normal `/veripilot:pilot` flows: when omitted, the
@@ -22,6 +22,13 @@ Claude directory, use that directory itself as the project root. Do not append
 the req-id, app name, feature name, or a slug such as `todolist`; set
 `VERIPILOT_APP_NAME` when the DevEco app name needs to differ from the folder
 name.
+
+`create`, `build`, `clean`, and `run` are mutations. Acquire the current
+request's v2 lock and pass its returned token as `--lock-token`. For `create`,
+lock the empty target's parent, create into the untouched target, release the
+parent lock, then acquire the created project before build/run. Reacquire after
+the bounded dead-owner recovery lease expires. An expired lease remains held
+while its recorded owner process is still alive.
 
 ## Evidence-First Rule
 
@@ -64,8 +71,10 @@ available, attempt runtime evidence before accepting visual debt. When
 emulator list contains a stopped or running instance, first try:
 
 ```powershell
+node lib/capability-runner.js deveco.cli build --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --lock-token <owner-token> --json
 node lib/capability-runner.js deveco.cli emulator-start --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
-node lib/capability-runner.js deveco.cli run --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
+node lib/capability-runner.js deveco.cli run --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --lock-token <owner-token> --json
+$env:VERIPILOT_UI_EXPECT = "<literal UI text present in the current PRD acceptance contract>"
 node lib/capability-runner.js deveco.cli dump-layout --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 node lib/capability-runner.js deveco.cli screenshot --project <PROJECT_PATH> --req-dir VeriPilotWorkspace/<req-id> --artifacts VeriPilotWorkspace/<req-id>/artifacts/external --milestone <Mx> --archive-evidence --json
 ```
@@ -82,7 +91,7 @@ Use these through `capability-runner.js`; they are hdc-backed adapter commands:
 | Command | Purpose | Inputs |
 |---|---|---|
 | `screenshot` | Capture a device/emulator screenshot. | Optional `VERIPILOT_DEVICE`. |
-| `dump-layout` | Archive `uitest dumpLayout` JSON. | Optional `VERIPILOT_DEVICE`. |
+| `dump-layout` | Archive `uitest dumpLayout` JSON and validate the expected UI text. | `VERIPILOT_UI_EXPECT` must be meaningful and appear literally in current PRD for automated acceptance; optional `VERIPILOT_DEVICE`. |
 | `click` | Tap coordinates. | `VERIPILOT_UI_X/Y` or `VERIPILOT_UI_CLICK=x,y`. |
 | `click-by-layout` | Dump layout, find text/id, tap its bounds center. | `VERIPILOT_UI_TEXT` or `VERIPILOT_UI_ID`. |
 | `swipe` | Swipe gesture. | `VERIPILOT_UI_SWIPE` or `VERIPILOT_UI_X1/Y1/X2/Y2`. |
@@ -91,8 +100,9 @@ Use these through `capability-runner.js`; they are hdc-backed adapter commands:
 | `unlock` | Swipe up to unlock. | Optional `VERIPILOT_UNLOCK_SWIPE`. |
 | `aa-start` | Start an installed ability. | `VERIPILOT_BUNDLE_NAME`, optional `VERIPILOT_ABILITY`. |
 
-Prefer `dump-layout` and `click-by-layout` for deterministic UI checks, then
-capture `screenshot` for visual QA evidence.
+For automated acceptance, use the current build → successful `run` → matched
+`dump-layout` assertion → `screenshot` order. Prefer `dump-layout` and
+`click-by-layout` for deterministic UI checks, then capture `screenshot`.
 
 ## Reporting Gaps
 

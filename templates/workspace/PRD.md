@@ -44,10 +44,12 @@
 
 ## 6. 验收清单
 
+自动化 UI 断言使用的精确可见文本必须写在当前 milestone / SR 的对应行中；不要使用 `button`、`text`、`page` 等通用词作为断言。
+
 | Milestone | SR | 验收标准（逐字镜像 SR.md） | 验收级别 | 取证方式 |
 |---|---|---|---|---|
-| M1 | SR-1 | {{验收标准}}；取证锚点: {{PRDCHECK_MARK}} | build-signed / install-accepted / runtime-verified | static-gate 查找 `{{PRDCHECK_MARK}}`；构建日志；HAP；截图或人工确认 |
-| M2 | SR-2 | {{验收标准}}；取证锚点: {{PRDCHECK_MARK}} | build-signed / install-accepted / runtime-verified | static-gate 查找 `{{PRDCHECK_MARK}}`；构建日志；HAP；截图或人工确认 |
+| M1 | SR-1 | {{验收标准}}；取证锚点: {{PRDCHECK_MARK}} | build-packaged / install-accepted / runtime-verified | static-gate 查找 `{{PRDCHECK_MARK}}`；构建日志；HAP；截图或人工确认 |
+| M2 | SR-2 | {{验收标准}}；取证锚点: {{PRDCHECK_MARK}} | build-packaged / install-accepted / runtime-verified | static-gate 查找 `{{PRDCHECK_MARK}}`；构建日志；HAP；截图或人工确认 |
 
 ## 7. 写法红线
 

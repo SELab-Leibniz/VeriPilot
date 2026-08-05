@@ -7,7 +7,13 @@ const jsTests = [
   "tests/verikit-command-test.js",
   "tests/deveco-cli-adapter-test.js",
   "tests/pilot-protocol-test.js",
-  "tests/pilot-protocol-integration-test.js"
+  "tests/pilot-protocol-integration-test.js",
+  "tests/path-command-safety-test.js",
+  "tests/approval-review-test.js",
+  "tests/qa-state-integrity-test.js",
+  "tests/binary-evidence-test.js",
+  "tests/capability-integrity-test.js",
+  "tests/admin-lock-adapter-test.js"
 ];
 
 function run(command, args, label) {
@@ -43,20 +49,33 @@ function resolvePowerShell() {
 }
 
 let failures = 0;
+let optionalSkips = 0;
+const requirePowerShell = process.argv.includes("--require-powershell")
+  || process.env.VERIPILOT_REQUIRE_POWERSHELL_TESTS === "1";
 
 for (const test of jsTests) {
   const code = run(process.execPath, [test], test);
   if (code !== 0) failures += 1;
 }
 
-if (process.env.VERIPILOT_SKIP_POWERSHELL_TESTS === "1") {
+if (process.env.VERIPILOT_SKIP_POWERSHELL_TESTS === "1" && !requirePowerShell) {
   console.log("\n== tests/framework-test.ps1 ==");
   console.log("SKIP PowerShell framework suite (VERIPILOT_SKIP_POWERSHELL_TESTS=1)");
+  optionalSkips += 1;
 } else {
+  if (process.env.VERIPILOT_SKIP_POWERSHELL_TESTS === "1" && requirePowerShell) {
+    console.log("Ignoring VERIPILOT_SKIP_POWERSHELL_TESTS=1 because PowerShell validation is required.");
+  }
   const shell = resolvePowerShell();
   if (!shell) {
     console.log("\n== tests/framework-test.ps1 ==");
-    console.log("SKIP PowerShell framework suite (pwsh/powershell not found)");
+    if (requirePowerShell) {
+      console.error("FAIL required PowerShell framework suite (pwsh/powershell not found)");
+      failures += 1;
+    } else {
+      console.log("SKIP optional PowerShell compatibility suite (pwsh/powershell not found)");
+      optionalSkips += 1;
+    }
   } else {
     const code = run(shell, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/framework-test.ps1"], "tests/framework-test.ps1");
     if (code !== 0) failures += 1;
@@ -68,4 +87,6 @@ if (failures) {
   process.exit(1);
 }
 
-console.log("\ntest runner: PASS");
+console.log(optionalSkips
+  ? `\ntest runner: PASS portable core (${optionalSkips} optional compatibility suite skipped; use --require-powershell for full validation)`
+  : "\ntest runner: PASS full suite");

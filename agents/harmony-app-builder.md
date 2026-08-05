@@ -43,6 +43,11 @@ When `<req-dir>` is provided, start with the deterministic checks:
 node lib/pilot-readiness.js <req-dir> --phase <plan|selection|contract|build|qa> --milestone <Mx> --project <PROJECT_PATH>
 ```
 
+For `MODE=build`, the orchestrator must already hold a live v2 project lock
+owned by the current req-id. If build readiness reports a missing, invalid, or
+wrong-owner lock, do not write `PROJECT_PATH`. Never delete or replace a lock;
+return the blocker to the orchestrator.
+
 Use `PilotPlan.md`, `relations.json`, `pilot-state.json`, `kit-map.md`, and
 `PRD.md` as the source of truth. Do not infer hard dependencies from prose:
 only `requires` is hard; `sequenced_after`, `validates_after`,
@@ -91,6 +96,12 @@ node lib/static-gate.js <req-dir> --project <PROJECT_PATH> --milestone <Mx>
 This is a source/evidence gate only. Build, signing, install, runtime screenshots,
 and device automation are external adapter responsibilities.
 
+Before `create`, `build`, `clean`, or `run`, acquire the request-owned project
+lock and pass the returned owner token to capability-runner as `--lock-token`.
+`create` is the special case: lock the empty target's parent, create into that
+untouched target, release the parent lock, then acquire the created project.
+Never reuse an expired lease or infer ownership from the request id alone.
+
 Before reporting missing signing, simulator/device, screenshots, dump-layout,
 click-by-layout, or other UI automation evidence, require a recorded adapter
 probe:
@@ -103,6 +114,10 @@ If no preflight trace exists, report `not_probed`. If preflight reports
 `device_targets.status=no_targets`, say no hdc target is currently connected.
 Do not treat debug signing as a blocker; DevEco CLI debug build/run may produce
 unsigned HAP artifacts. Release signing only blocks release/distribution work.
+Only runner-produced records with successful output validation are
+QA-authoritative. Manually copied artifacts and manual capability-call records
+are supplementary diagnostics and must be reported as a remaining external
+build evidence gap.
 
 ## Output Contract
 

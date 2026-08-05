@@ -4,6 +4,7 @@
 // normalizes discovery, command results, and hdc-backed UI evidence.
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 
 const ADAPTER_VERSION = "0.1.0";
@@ -18,6 +19,129 @@ function arg(rest, name, fallback = "") {
 }
 function ensureDir(dir) {
   if (dir) fs.mkdirSync(dir, { recursive: true });
+}
+function identitySupported(stat) {
+  const valid = value => typeof value === "bigint"
+    ? value !== 0n
+    : Number.isSafeInteger(value) && value !== 0;
+  return Boolean(stat && valid(stat.dev) && valid(stat.ino));
+}
+function sameIdentity(left, right) {
+  return !identitySupported(left) || !identitySupported(right)
+    || (left.dev === right.dev && left.ino === right.ino);
+}
+function assertDirectoryIdentity(dir, expected, label = "artifacts directory") {
+  const named = fs.lstatSync(dir);
+  if (!named.isDirectory() || named.isSymbolicLink()) {
+    throw new Error(`${label} must be a regular non-symlink directory: ${dir}`);
+  }
+  if (!sameIdentity(named, expected)) throw new Error(`${label} changed during use: ${dir}`);
+  return named;
+}
+function resolveArtifactsDirectory(raw) {
+  const requested = path.resolve(raw || process.cwd());
+  try {
+    const existing = fs.lstatSync(requested);
+    if (!existing.isDirectory() || existing.isSymbolicLink()) {
+      throw new Error(`artifacts directory must be a regular non-symlink directory: ${requested}`);
+    }
+  } catch (error) {
+    if (!error || error.code !== "ENOENT") throw error;
+    fs.mkdirSync(requested, { recursive: true, mode: 0o700 });
+  }
+  const named = fs.lstatSync(requested);
+  if (!named.isDirectory() || named.isSymbolicLink()) {
+    throw new Error(`artifacts directory must be a regular non-symlink directory: ${requested}`);
+  }
+  const canonical = fs.realpathSync(requested);
+  const canonicalStat = fs.lstatSync(canonical);
+  if (!canonicalStat.isDirectory() || canonicalStat.isSymbolicLink()) {
+    throw new Error(`canonical artifacts directory must be a regular non-symlink directory: ${canonical}`);
+  }
+  if (!sameIdentity(named, canonicalStat)) throw new Error(`artifacts directory changed while resolving: ${requested}`);
+  return canonical;
+}
+function artifactsDirectory(rest, fallback = ".veripilot-deveco") {
+  return resolveArtifactsDirectory(resolveRepoPath(arg(rest, "--artifacts", fallback)));
+}
+function safeArtifactName(name, label = "artifact name") {
+  const raw = String(name || "");
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/.test(raw)) throw new Error(`unsafe ${label}: ${name}`);
+  return raw;
+}
+function assertRegularSingleLink(file, expected, label) {
+  const named = fs.lstatSync(file);
+  if (!named.isFile() || named.isSymbolicLink()) {
+    throw new Error(`${label} must be a regular non-symlink file: ${file}`);
+  }
+  if (Number(named.nlink) !== 1) throw new Error(`${label} must have exactly one hard link: ${file}`);
+  if (expected && !sameIdentity(named, expected)) throw new Error(`${label} changed during use: ${file}`);
+  return named;
+}
+function randomArtifactToken() {
+  return `${Date.now()}-${crypto.randomBytes(12).toString("hex")}`;
+}
+function reserveReceiveTarget(artifacts, prefix, extension, options = {}) {
+  const dir = resolveArtifactsDirectory(artifacts);
+  const dirStat = fs.lstatSync(dir);
+  const safePrefix = safeArtifactName(prefix, "receive prefix");
+  if (!/^\.[A-Za-z0-9]{1,10}$/.test(extension)) throw new Error(`unsafe receive extension: ${extension}`);
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const file = path.join(dir, `${safePrefix}-${randomArtifactToken()}${extension}`);
+    let fd = null;
+    try {
+      const flags = fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_WRONLY | (fs.constants.O_NOFOLLOW || 0);
+      fd = fs.openSync(file, flags, 0o600);
+      const opened = fs.fstatSync(fd);
+      if (!opened.isFile() || Number(opened.nlink) !== 1) throw new Error(`reserved receive target is not a single-link regular file: ${file}`);
+      assertRegularSingleLink(file, opened, "reserved receive target");
+      assertDirectoryIdentity(dir, dirStat);
+      return { dir, dirStat, file, fileStat: opened, maxBytes: options.maxBytes || null };
+    } catch (error) {
+      if (error && error.code === "EEXIST") continue;
+      throw error;
+    } finally {
+      if (fd !== null) fs.closeSync(fd);
+    }
+  }
+  throw new Error("could not reserve a collision-free HDC receive target");
+}
+function openValidatedReceive(reservation) {
+  assertDirectoryIdentity(reservation.dir, reservation.dirStat);
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0);
+  const fd = fs.openSync(reservation.file, flags);
+  try {
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile() || Number(opened.nlink) !== 1) {
+      throw new Error(`HDC receive target must remain a single-link regular file: ${reservation.file}`);
+    }
+    assertRegularSingleLink(reservation.file, opened, "HDC receive target");
+    if (!sameIdentity(opened, reservation.fileStat)) throw new Error(`HDC receive target was replaced during transfer: ${reservation.file}`);
+    if (Number(opened.size) <= 0) throw new Error(`HDC receive target is empty: ${reservation.file}`);
+    if (reservation.maxBytes && Number(opened.size) > reservation.maxBytes) {
+      throw new Error(`HDC receive target exceeds ${reservation.maxBytes} bytes: ${reservation.file}`);
+    }
+    return fd;
+  } catch (error) {
+    fs.closeSync(fd);
+    throw error;
+  }
+}
+function validateReceive(reservation) {
+  const fd = openValidatedReceive(reservation);
+  fs.closeSync(fd);
+  return reservation.file;
+}
+function readReceive(reservation, encoding = "utf8") {
+  const fd = openValidatedReceive(reservation);
+  try { return fs.readFileSync(fd, encoding); }
+  finally { fs.closeSync(fd); }
+}
+function removeReservationIfUnchanged(reservation) {
+  try {
+    const named = assertRegularSingleLink(reservation.file, reservation.fileStat, "HDC receive target");
+    if (sameIdentity(named, reservation.fileStat)) fs.unlinkSync(reservation.file);
+  } catch {}
 }
 function existsFile(file) {
   try { return fs.statSync(file).isFile(); } catch { return false; }
@@ -237,7 +361,11 @@ function isWindowsBatch(command) {
   return process.platform === "win32" && /\.(bat|cmd)$/i.test(String(command || ""));
 }
 function quoteWindowsShellArg(value) {
-  return `"${String(value).replace(/"/g, '""')}"`;
+  const raw = String(value);
+  if (/[\0\r\n"%!^&|<>]/.test(raw)) {
+    throw new Error("Windows batch argument contains cmd.exe expansion or metacharacters");
+  }
+  return `"${raw}"`;
 }
 function runCapture(command, args, options = {}) {
   const started = Date.now();
@@ -338,11 +466,12 @@ function detect(options = {}) {
   ]);
   const tools = [];
   const devecoSurface = detectDevEcoSurface(devecocli, options);
+  const devecoVersion = devecocli ? toolVersion(devecocli, ["--version"], options) : null;
   if (devecocli) tools.push({
     name: "devecocli",
     path: devecocli,
-    version: toolVersion(devecocli, ["--version"], options) || undefined,
-    status: "available",
+    version: devecoVersion || undefined,
+    status: devecoVersion && devecoSurface.status === "available" && devecoSurface.commands.length ? "available" : "partial",
     commands: devecoSurface.commands
   });
   if (cliHome) tools.push({ name: "command-line-tools", path: path.join(cliHome, "version.txt"), version: versions.command_line_tools, api_version: versions.api_version, status: "available" });
@@ -352,7 +481,7 @@ function detect(options = {}) {
   if (emulator) tools.push({ name: "Emulator", path: emulator, status: "available" });
   if (hilog) tools.push({ name: "hilog", path: hilog, status: "available" });
   if (options.includeMcp) tools.push(detectMcpCheck(devecocli, options));
-  return { devecocli, cliHome, studioHome, sdk, versions, hdc, hilog, emulator, tools, devecoSurface };
+  return { devecocli, devecoVersion, cliHome, studioHome, sdk, versions, hdc, hilog, emulator, tools, devecoSurface };
 }
 function doctorJson(options = {}) {
   const d = detect({ ...options, includeMcp: true });
@@ -360,30 +489,33 @@ function doctorJson(options = {}) {
   const hasHdc = Boolean(d.hdc);
   const known = new Set(d.devecoSurface.commands || []);
   const commandSurfaceUnknown = hasDeveco && known.size === 0;
-  const hasCommand = (name) => commandSurfaceUnknown || known.has(name);
+  const hasCommand = (name) => known.has(name);
   const missingExpected = hasDeveco
     ? ["create", "build", "run", "device", "emulator", "log", "docs"].filter(name => !hasCommand(name))
     : [];
+  const cliUsable = hasDeveco && Boolean(d.devecoVersion) && !commandSurfaceUnknown;
+  const cliReady = cliUsable && missingExpected.length === 0;
   return {
     schema_version: "veripilot.adapter_doctor.v1",
-    status: hasDeveco ? "available" : hasHdc ? "partial" : "missing",
+    status: cliReady ? "available" : (hasDeveco || hasHdc) ? "partial" : "missing",
     adapter_version: ADAPTER_VERSION,
     tools: d.tools,
     cli_commands: d.devecoSurface.commands || [],
     capabilities: [
       "doctor",
       "preflight",
-      ...(hasDeveco && hasCommand("create") ? ["create"] : []),
-      ...(hasDeveco && hasCommand("build") ? ["build", "clean"] : []),
-      ...(hasDeveco && hasCommand("run") ? ["run"] : []),
-      ...(hasDeveco && hasCommand("device") ? ["device-list"] : []),
-      ...(hasDeveco && hasCommand("emulator") ? ["emulator-list", "emulator-start", "emulator-stop"] : []),
-      ...(hasDeveco && hasCommand("log") ? ["log"] : []),
-      ...(hasDeveco && hasCommand("docs") ? ["docs-catalog", "docs-search", "docs-read"] : []),
+      ...(cliUsable && hasCommand("create") ? ["create"] : []),
+      ...(cliUsable && hasCommand("build") ? ["build", "clean"] : []),
+      ...(cliUsable && hasCommand("run") ? ["run"] : []),
+      ...(cliUsable && hasCommand("device") ? ["device-list"] : []),
+      ...(cliUsable && hasCommand("emulator") ? ["emulator-list", "emulator-start", "emulator-stop"] : []),
+      ...(cliUsable && hasCommand("log") ? ["log"] : []),
+      ...(cliUsable && hasCommand("docs") ? ["docs-catalog", "docs-search", "docs-read"] : []),
       ...(hasHdc ? ["hdc-targets", "screenshot", "dump-layout", "click", "click-by-layout", "swipe", "input-text", "key-event", "unlock", "aa-start"] : [])
     ],
     warnings: [
       ...(!hasDeveco ? ["devecocli not found; install @deveco/deveco-cli or set DEVECOCLI to devecocli.cmd."] : []),
+      ...(hasDeveco && !d.devecoVersion ? ["devecocli did not return a runnable version."] : []),
       ...(!hasHdc ? ["hdc not found; UI evidence commands are unavailable."] : []),
       ...(missingExpected.length ? [`devecocli command surface changed or is incomplete; missing expected commands: ${missingExpected.join(", ")}. Use VERIPILOT_DEVECO_*_ARGS overrides or update the adapter mapping.`] : []),
       ...(commandSurfaceUnknown ? ["Could not parse devecocli --help; adapter will attempt default command mappings and report precise failures."] : [])
@@ -408,14 +540,62 @@ function result(status, fields = {}) {
   };
 }
 function writeLog(artifacts, name, text) {
-  ensureDir(artifacts);
-  const file = path.resolve(artifacts || process.cwd(), name);
-  fs.writeFileSync(file, text || "", "utf8");
+  const dir = resolveArtifactsDirectory(artifacts);
+  const dirStat = fs.lstatSync(dir);
+  const file = path.join(dir, safeArtifactName(name, "artifact log name"));
+  try {
+    const existing = fs.lstatSync(file);
+    if (!existing.isFile() || existing.isSymbolicLink()) throw new Error(`artifact log destination must be a regular non-symlink file: ${file}`);
+    if (Number(existing.nlink) !== 1) throw new Error(`artifact log destination must have exactly one hard link: ${file}`);
+  } catch (error) {
+    if (!error || error.code !== "ENOENT") throw error;
+  }
+  const temp = `${file}.tmp-${process.pid}-${crypto.randomBytes(8).toString("hex")}`;
+  let fd = fs.openSync(temp, fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_WRONLY | (fs.constants.O_NOFOLLOW || 0), 0o600);
+  let published = false;
+  try {
+    fs.writeFileSync(fd, text || "", "utf8");
+    fs.fsyncSync(fd);
+    const tempStat = fs.fstatSync(fd);
+    if (!tempStat.isFile() || Number(tempStat.nlink) !== 1) throw new Error(`artifact log temporary file is unsafe: ${temp}`);
+    assertRegularSingleLink(temp, tempStat, "artifact log temporary file");
+    assertDirectoryIdentity(dir, dirStat);
+    try {
+      const existing = fs.lstatSync(file);
+      if (!existing.isFile() || existing.isSymbolicLink()) throw new Error(`artifact log destination must be a regular non-symlink file: ${file}`);
+      if (Number(existing.nlink) !== 1) throw new Error(`artifact log destination must have exactly one hard link: ${file}`);
+    } catch (error) {
+      if (!error || error.code !== "ENOENT") throw error;
+    }
+    fs.renameSync(temp, file);
+    published = true;
+    assertRegularSingleLink(file, tempStat, "artifact log destination");
+    assertDirectoryIdentity(dir, dirStat);
+    let dirFd = null;
+    try {
+      dirFd = fs.openSync(dir, fs.constants.O_RDONLY);
+      fs.fsyncSync(dirFd);
+    } catch {}
+    finally { if (dirFd !== null) fs.closeSync(dirFd); }
+  } catch (error) {
+    if (!published) {
+      try { fs.unlinkSync(temp); } catch {}
+    }
+    throw error;
+  } finally {
+    if (fd !== null) {
+      fs.closeSync(fd);
+      fd = null;
+    }
+  }
   return file;
 }
 function commandLog(name, r) {
   return [
     `## ${name}`,
+    `Command: ${name}`,
+    `Exit Code: ${r.status}`,
+    `Duration Ms: ${r.duration_ms}`,
     `exit_code=${r.status}`,
     `duration_ms=${r.duration_ms}`,
     r.error ? `error=${r.error}` : "",
@@ -428,6 +608,29 @@ function commandLog(name, r) {
 function splitArgs(raw) {
   return String(raw || "").match(/(?:"[^"]*"|'[^']*'|\S)+/g)?.map(s => s.replace(/^["']|["']$/g, "")) || [];
 }
+function validatedInteger(value, label, options = {}) {
+  const raw = String(value ?? "");
+  if (!/^-?\d+$/.test(raw)) throw new Error(`${label} must be an integer`);
+  const number = Number(raw);
+  const min = options.min ?? 0;
+  const max = options.max ?? 100000;
+  if (!Number.isSafeInteger(number) || number < min || number > max) {
+    throw new Error(`${label} must be between ${min} and ${max}`);
+  }
+  return String(number);
+}
+function validatedRemoteToken(value, label, pattern = /^[A-Za-z0-9_.:+-]{1,256}$/) {
+  const raw = String(value || "");
+  if (!pattern.test(raw)) throw new Error(`${label} contains unsupported characters`);
+  return raw;
+}
+function validatedRemoteText(value, label) {
+  const raw = String(value || "");
+  if (!raw || raw.length > 1000 || /[\0\r\n;&|<>`$\\]/.test(raw)) {
+    throw new Error(`${label} is empty, too long, or contains remote-shell metacharacters`);
+  }
+  return raw;
+}
 function stripAnsi(text) {
   return String(text || "").replace(/\x1B\[[0-?]*[ -/]*[@-~]/g, "");
 }
@@ -437,9 +640,10 @@ function classifyFailure(r) {
   if (/not found|ENOENT|not recognized/i.test(text)) return "blocked";
   return "failed";
 }
-function scanFiles(root, extensions) {
+function scanFiles(root, extensions, options = {}) {
   const out = [];
   const want = new Set(extensions.map(e => e.toLowerCase()));
+  const excluded = new Set([".git", "node_modules", "oh_modules", ...(options.excludeDirs || [])]);
   const stack = [root];
   let scanned = 0;
   while (stack.length && scanned < 20000) {
@@ -450,10 +654,37 @@ function scanFiles(root, extensions) {
       scanned += 1;
       const full = path.join(dir, entry.name);
       if (entry.isFile() && want.has(pathExt(entry.name))) out.push(full);
-      if (entry.isDirectory() && ![".git", "node_modules", "oh_modules"].includes(entry.name)) stack.push(full);
+      if (entry.isDirectory() && !excluded.has(entry.name)) stack.push(full);
     }
   }
   return out;
+}
+function fileFingerprint(file) {
+  const stat = fs.statSync(file);
+  return {
+    size: stat.size,
+    mtime_ms: stat.mtimeMs,
+    sha256: crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")
+  };
+}
+function hapSnapshot(project) {
+  const excluded = ["VeriPilotWorkspace", "workspace", "artifacts", ".veripilot-deveco", "vendor"];
+  const snapshot = new Map();
+  for (const file of scanFiles(project, [".hap"], { excludeDirs: excluded })) {
+    try { snapshot.set(path.resolve(file), fileFingerprint(file)); } catch {}
+  }
+  return snapshot;
+}
+function changedHaps(project, before) {
+  const after = hapSnapshot(project);
+  const changed = [];
+  for (const [file, fingerprint] of after.entries()) {
+    const old = before.get(file);
+    if (!old || old.sha256 !== fingerprint.sha256 || old.size !== fingerprint.size || old.mtime_ms !== fingerprint.mtime_ms) {
+      changed.push(file);
+    }
+  }
+  return changed.sort();
 }
 function projectRequired(rest) {
   const project = resolveRepoPath(arg(rest, "--project"));
@@ -466,7 +697,7 @@ function cmdCreate(rest) {
   const projectArg = arg(rest, "--project");
   if (!projectArg) print(result("blocked", { errors: ["--project is required for create"] }), 2);
   const project = resolveRepoPath(projectArg);
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", path.join(path.dirname(project), ".veripilot-deveco")));
+  const artifacts = artifactsDirectory(rest, path.join(path.dirname(project), ".veripilot-deveco"));
   const d = detect();
   if (!d.devecocli) print(result("blocked", { errors: ["devecocli not found."] }), 2);
   if (existsDir(project) && fs.readdirSync(project).some(name => name !== ".git")) {
@@ -487,40 +718,55 @@ function cmdCreate(rest) {
 }
 function cmdBuild(rest, clean = false) {
   const project = projectRequired(rest);
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", path.join(project, ".veripilot-deveco")));
+  const artifacts = artifactsDirectory(rest, path.join(project, ".veripilot-deveco"));
   const d = detect();
   if (!d.devecocli) print(result("blocked", { errors: ["devecocli not found."] }), 2);
   const envName = clean ? "VERIPILOT_DEVECO_CLEAN_ARGS" : "VERIPILOT_DEVECO_BUILD_ARGS";
   const args = process.env[envName]
     ? splitArgs(process.env[envName])
     : clean ? ["build", "clean"] : ["build"];
+  const beforeHaps = clean ? new Map() : hapSnapshot(project);
   const r = runDeveco(d, args, { cwd: project, timeoutMs: Number(process.env.VERIPILOT_BUILD_TIMEOUT_MS || 600000) });
   const logFile = writeLog(artifacts, clean ? "clean.log" : "build.log", commandLog(`devecocli ${args.join(" ")}`, r));
   const artifactsOut = [{ type: "build_log", path: logFile }];
   if (r.status === 0 && !clean) {
-    for (const hap of scanFiles(project, [".hap"])) artifactsOut.push({ type: "hap_artifact", path: hap, description: "HAP produced by devecocli build; debug builds may be unsigned and still installable by devecocli run." });
+    for (const hap of changedHaps(project, beforeHaps)) artifactsOut.push({
+      type: "hap_artifact",
+      path: hap,
+      sha256: fileFingerprint(hap).sha256,
+      description: "HAP created or changed by this devecocli build invocation."
+    });
   }
-  print(result(r.status === 0 ? "ok" : classifyFailure(r), {
+  const noFreshHap = r.status === 0 && !clean && !artifactsOut.some(item => item.type === "hap_artifact");
+  print(result(noFreshHap ? "partial" : r.status === 0 ? "ok" : classifyFailure(r), {
     artifacts: artifactsOut,
+    warnings: noFreshHap ? ["Build exited successfully, but no new or changed HAP was observed; HAP evidence was not claimed."] : [],
     errors: r.status === 0 ? [] : [`devecocli ${clean ? "build clean" : "build"} failed.`]
   }), r.status === 0 ? 0 : 1);
 }
 function cmdRun(rest) {
   const project = projectRequired(rest);
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", path.join(project, ".veripilot-deveco")));
+  const artifacts = artifactsDirectory(rest, path.join(project, ".veripilot-deveco"));
   const d = detect();
   if (!d.devecocli) print(result("blocked", { errors: ["devecocli not found."] }), 2);
   const args = process.env.VERIPILOT_DEVECO_RUN_ARGS
     ? splitArgs(process.env.VERIPILOT_DEVECO_RUN_ARGS)
     : ["run", ...(process.env.VERIPILOT_RUN_UNINSTALL === "0" ? [] : ["--uninstall"]), ...(process.env.VERIPILOT_DEVICE ? ["--device", process.env.VERIPILOT_DEVICE] : [])];
+  const beforeHaps = hapSnapshot(project);
   const r = runDeveco(d, args, { cwd: project, timeoutMs: Number(process.env.VERIPILOT_RUN_TIMEOUT_MS || 600000) });
   const logFile = writeLog(artifacts, "run.log", commandLog(`devecocli ${args.join(" ")}`, r));
   const artifactsOut = [
     { type: "build_log", path: logFile },
-    { type: "verify_output", path: logFile }
+    { type: "verify_output", path: logFile },
+    { type: "test_results", path: logFile, description: "Successful devecocli install/launch runtime smoke test." }
   ];
   if (r.status === 0) {
-    for (const hap of scanFiles(project, [".hap"])) artifactsOut.push({ type: "hap_artifact", path: hap, description: "HAP observed after devecocli run." });
+    for (const hap of changedHaps(project, beforeHaps)) artifactsOut.push({
+      type: "hap_artifact",
+      path: hap,
+      sha256: fileFingerprint(hap).sha256,
+      description: "HAP created or changed by this devecocli run invocation."
+    });
   }
   print(result(r.status === 0 ? "ok" : classifyFailure(r), {
     artifacts: artifactsOut,
@@ -528,7 +774,7 @@ function cmdRun(rest) {
   }), r.status === 0 ? 0 : 1);
 }
 function simpleDeveco(cmdName, defaultArgs, rest, artifactName = "") {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactName ? artifactsDirectory(rest) : null;
   const d = detect();
   if (cmdName === "emulator-list") {
     const emulatorState = emulatorPreflightState(d);
@@ -586,6 +832,42 @@ function runHdc(d, baseArgs, options = {}) {
     timeoutMs: options.timeoutMs || 30000,
     env: { MSYS_NO_PATHCONV: "1" }
   });
+}
+function receiveHdcFile(d, remote, artifacts, prefix, extension, options = {}) {
+  const reservation = reserveReceiveTarget(artifacts, prefix, extension, { maxBytes: options.maxBytes });
+  let transfer = runHdc(d, ["file", "recv", remote, reservation.file], { timeoutMs: options.timeoutMs || 30000 });
+  if (transfer.status !== 0 || transfer.error) {
+    removeReservationIfUnchanged(reservation);
+    return { ok: false, file: null, reservation, result: transfer };
+  }
+  try {
+    validateReceive(reservation);
+    return { ok: true, file: reservation.file, reservation, result: transfer };
+  } catch (error) {
+    removeReservationIfUnchanged(reservation);
+    transfer = {
+      ...transfer,
+      status: 1,
+      error: `unsafe HDC receive destination: ${error.message}`
+    };
+    return { ok: false, file: null, reservation, result: transfer };
+  }
+}
+function revalidateHdcReceive(received) {
+  if (!received || !received.ok) return false;
+  try {
+    validateReceive(received.reservation);
+    return true;
+  } catch (error) {
+    received.ok = false;
+    received.file = null;
+    received.result = {
+      ...received.result,
+      status: 1,
+      error: `unsafe HDC receive destination: ${error.message}`
+    };
+    return false;
+  }
 }
 function runHdcRaw(d, args, options = {}) {
   if (!d.hdc) return { status: 127, stdout: "", stderr: "", error: "hdc not found", duration_ms: 0 };
@@ -697,7 +979,7 @@ function toolchainStatus(d) {
   const mcpTool = toolByName(d.tools, "deveco-mcp.check");
   return {
     devecocli: devecocliTool ? {
-      status: "available",
+      status: devecocliTool.status || "partial",
       path: devecocliTool.path || d.devecocli,
       version: devecocliTool.version || null,
       commands: d.devecoSurface.commands || []
@@ -770,9 +1052,8 @@ function hdcResultStatus(results) {
 function cmdPreflight(rest) {
   const projectRaw = arg(rest, "--project", "");
   const project = projectRaw ? resolveRepoPath(projectRaw) : "";
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", project ? path.join(project, ".veripilot-deveco") : ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest, project ? path.join(project, ".veripilot-deveco") : ".veripilot-deveco");
   const d = detect({ includeMcp: true });
-  ensureDir(artifacts);
   const hdcProbe = d.hdc ? runHdcRaw(d, ["list", "targets"], { timeoutMs: 30000 }) : { status: 127, stdout: "", stderr: "", error: "hdc not found", duration_ms: 0 };
   const targets = d.hdc && hdcProbe.status === 0 ? parseHdcTargets(hdcProbe.stdout) : [];
   const emulatorState = emulatorPreflightState(d);
@@ -806,7 +1087,7 @@ function cmdPreflight(rest) {
   }), 0);
 }
 function cmdHdcTargets(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const r = runHdcRaw(d, ["list", "targets"], { timeoutMs: 30000 });
   const targets = r.status === 0 ? parseHdcTargets(r.stdout) : [];
@@ -821,7 +1102,7 @@ function cmdHdcTargets(rest) {
   }), ok ? 0 : 1);
 }
 function cmdEmulatorLifecycle(rest, action) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   if (!d.devecocli) print(result("blocked", { errors: ["devecocli not found."] }), 2);
   const envName = action === "start" ? "VERIPILOT_DEVECO_EMULATOR_START_ARGS" : "VERIPILOT_DEVECO_EMULATOR_STOP_ARGS";
@@ -840,7 +1121,7 @@ function cmdEmulatorLifecycle(rest, action) {
   }), r.status === 0 ? 0 : 1);
 }
 function cmdSwipe(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const swipe = splitArgs(process.env.VERIPILOT_UI_SWIPE || [
     process.env.VERIPILOT_UI_X1,
@@ -850,24 +1131,30 @@ function cmdSwipe(rest) {
     process.env.VERIPILOT_UI_DURATION || "600"
   ].filter(Boolean).join(" "));
   if (swipe.length < 4) print(result("blocked", { errors: ["Set VERIPILOT_UI_SWIPE=\"x1 y1 x2 y2 [duration]\" or VERIPILOT_UI_X1/Y1/X2/Y2 for swipe."] }), 2);
-  const r = runHdc(d, ["shell", "uitest", "uiInput", "swipe", ...swipe], { timeoutMs: 30000 });
-  const logFile = writeLog(artifacts, "swipe.log", commandLog(`hdc uitest uiInput swipe ${swipe.join(" ")}`, r));
+  if (swipe.length > 5) throw new Error("swipe accepts x1 y1 x2 y2 and optional duration only");
+  const safeSwipe = swipe.map((value, index) => validatedInteger(value, index === 4 ? "swipe duration" : `swipe coordinate ${index + 1}`, { min: 0, max: index === 4 ? 60000 : 100000 }));
+  const r = runHdc(d, ["shell", "uitest", "uiInput", "swipe", ...safeSwipe], { timeoutMs: 30000 });
+  const logFile = writeLog(artifacts, "swipe.log", commandLog(`hdc uitest uiInput swipe ${safeSwipe.join(" ")}`, r));
   print(result(r.status === 0 ? "ok" : hdcResultStatus([r]), {
     artifacts: [{ type: "verify_output", path: logFile }],
     errors: r.status === 0 ? [] : ["hdc swipe failed."]
   }), r.status === 0 ? 0 : 1);
 }
 function cmdInputText(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const text = process.env.VERIPILOT_UI_TEXT || "";
   const pair = process.env.VERIPILOT_UI_CLICK ? process.env.VERIPILOT_UI_CLICK.split(/[,\s]+/) : [];
   const x = process.env.VERIPILOT_UI_X || pair[0];
   const y = process.env.VERIPILOT_UI_Y || pair[1];
   if (!text) print(result("blocked", { errors: ["VERIPILOT_UI_TEXT is required for input-text."] }), 2);
-  const base = x && y
-    ? ["shell", "uitest", "uiInput", "inputText", String(x), String(y), text]
-    : ["shell", "uitest", "uiInput", "text", text];
+  const safeText = validatedRemoteText(text, "VERIPILOT_UI_TEXT");
+  if ((x && !y) || (!x && y)) throw new Error("input-text coordinates require both x and y");
+  const safeX = x ? validatedInteger(x, "input-text x") : null;
+  const safeY = y ? validatedInteger(y, "input-text y") : null;
+  const base = safeX && safeY
+    ? ["shell", "uitest", "uiInput", "inputText", safeX, safeY, safeText]
+    : ["shell", "uitest", "uiInput", "text", safeText];
   const r = runHdc(d, base, { timeoutMs: 30000 });
   const logFile = writeLog(artifacts, "input-text.log", commandLog(`hdc ${base.slice(1).join(" ")}`, r));
   print(result(r.status === 0 ? "ok" : hdcResultStatus([r]), {
@@ -876,12 +1163,14 @@ function cmdInputText(rest) {
   }), r.status === 0 ? 0 : 1);
 }
 function cmdKeyEvent(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const keys = splitArgs(process.env.VERIPILOT_KEY_EVENT || process.env.VERIPILOT_UI_KEY || "");
   if (!keys.length) print(result("blocked", { errors: ["VERIPILOT_KEY_EVENT is required for key-event."] }), 2);
-  const r = runHdc(d, ["shell", "uitest", "uiInput", "keyEvent", ...keys], { timeoutMs: 30000 });
-  const logFile = writeLog(artifacts, "key-event.log", commandLog(`hdc uitest uiInput keyEvent ${keys.join(" ")}`, r));
+  if (keys.length > 8) throw new Error("key-event accepts at most 8 keys");
+  const safeKeys = keys.map((key, index) => validatedRemoteToken(key, `key ${index + 1}`, /^[A-Za-z0-9_+-]{1,32}$/));
+  const r = runHdc(d, ["shell", "uitest", "uiInput", "keyEvent", ...safeKeys], { timeoutMs: 30000 });
+  const logFile = writeLog(artifacts, "key-event.log", commandLog(`hdc uitest uiInput keyEvent ${safeKeys.join(" ")}`, r));
   print(result(r.status === 0 ? "ok" : hdcResultStatus([r]), {
     artifacts: [{ type: "verify_output", path: logFile }],
     errors: r.status === 0 ? [] : ["hdc key-event failed."]
@@ -927,109 +1216,145 @@ function findLayoutNode(layout, selector) {
   }) || null;
 }
 function cmdClickByLayout(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const text = process.env.VERIPILOT_UI_TEXT || "";
   const id = process.env.VERIPILOT_UI_ID || "";
   if (!text && !id) print(result("blocked", { errors: ["VERIPILOT_UI_TEXT or VERIPILOT_UI_ID is required for click-by-layout."] }), 2);
-  const stamp = Date.now();
-  const remote = `/data/local/tmp/veripilot-ui-${stamp}.json`;
-  const local = path.join(artifacts, `ui-layout-${stamp}.json`);
-  ensureDir(artifacts);
+  const remote = `/data/local/tmp/veripilot-ui-${randomArtifactToken()}.json`;
   const r1 = runHdc(d, ["shell", "uitest", "dumpLayout", "-p", remote], { timeoutMs: 30000 });
-  const r2 = r1.status === 0 ? runHdc(d, ["file", "recv", remote, local], { timeoutMs: 30000 }) : { status: 1, stdout: "", stderr: "dumpLayout failed", duration_ms: 0 };
+  const received = r1.status === 0
+    ? receiveHdcFile(d, remote, artifacts, "ui-layout", ".json", { timeoutMs: 30000, maxBytes: 16 * 1024 * 1024 })
+    : { ok: false, file: null, reservation: null, result: { status: 1, stdout: "", stderr: "dumpLayout failed", duration_ms: 0 } };
   let node = null;
   let bounds = null;
-  if (r1.status === 0 && r2.status === 0 && existsFile(local)) {
+  if (r1.status === 0 && received.ok) {
     try {
-      const layout = JSON.parse(fs.readFileSync(local, "utf8").replace(/^\uFEFF/, ""));
+      const layout = JSON.parse(readReceive(received.reservation, "utf8").replace(/^\uFEFF/, ""));
       node = findLayoutNode(layout, { text, id });
       bounds = node ? parseBounds(nodeValue(node, ["bounds", "rect", "visibleBounds", "position"])) : null;
     } catch {}
   }
-  const r3 = bounds ? runHdc(d, ["shell", "uitest", "uiInput", "click", String(bounds.x), String(bounds.y)], { timeoutMs: 30000 }) : { status: 1, stdout: "", stderr: "matching node or bounds not found", duration_ms: 0 };
+  const safeBounds = bounds ? {
+    ...bounds,
+    x: validatedInteger(bounds.x, "layout click x"),
+    y: validatedInteger(bounds.y, "layout click y")
+  } : null;
+  const r3 = safeBounds ? runHdc(d, ["shell", "uitest", "uiInput", "click", safeBounds.x, safeBounds.y], { timeoutMs: 30000 }) : { status: 1, stdout: "", stderr: "matching node or bounds not found", duration_ms: 0 };
+  revalidateHdcReceive(received);
+  const r2 = received.result;
   const logFile = writeLog(artifacts, "click-by-layout.log", [
     commandLog("hdc uitest dumpLayout", r1),
     commandLog("hdc file recv layout", r2),
     `selector_text=${text}`,
     `selector_id=${id}`,
-    `matched_bounds=${bounds ? JSON.stringify(bounds) : "none"}`,
+    `matched_bounds=${safeBounds ? JSON.stringify(safeBounds) : "none"}`,
     commandLog("hdc uitest uiInput click by layout", r3)
   ].join("\n\n"));
-  const ok = r1.status === 0 && r2.status === 0 && r3.status === 0 && Boolean(bounds);
-  print(result(ok ? "ok" : hdcResultStatus([r1, r2, r3]), {
-    artifacts: existsFile(local)
-      ? [{ type: "verify_output", path: local }, { type: "verify_output", path: logFile }]
+  revalidateHdcReceive(received);
+  const finalR2 = received.result;
+  const ok = r1.status === 0 && finalR2.status === 0 && r3.status === 0 && Boolean(bounds) && received.ok;
+  print(result(ok ? "ok" : hdcResultStatus([r1, finalR2, r3]), {
+    artifacts: received.ok
+      ? [{ type: "verify_output", path: received.file }, { type: "verify_output", path: logFile }]
       : [{ type: "verify_output", path: logFile }],
-    matched_node: node ? { bounds, text: nodeValue(node, ["text", "value", "description", "label"]), id: nodeValue(node, ["id", "resourceId", "componentId"]) } : null,
+    matched_node: node ? { bounds: safeBounds, text: nodeValue(node, ["text", "value", "description", "label"]), id: nodeValue(node, ["id", "resourceId", "componentId"]) } : null,
     errors: ok ? [] : ["hdc click-by-layout failed."]
   }), ok ? 0 : 1);
 }
 function cmdScreenshot(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
-  const stamp = Date.now();
-  const remote = `/data/local/tmp/veripilot-${stamp}.jpeg`;
-  const local = path.join(artifacts, `screenshot-${stamp}.jpeg`);
-  ensureDir(artifacts);
+  const remote = `/data/local/tmp/veripilot-${randomArtifactToken()}.jpeg`;
   const r1 = runHdc(d, ["shell", "snapshot_display", "-f", remote], { timeoutMs: 30000 });
-  const r2 = r1.status === 0 ? runHdc(d, ["file", "recv", remote, local], { timeoutMs: 30000 }) : { status: 1, stdout: "", stderr: "snapshot failed", duration_ms: 0 };
+  const received = r1.status === 0
+    ? receiveHdcFile(d, remote, artifacts, "screenshot", ".jpeg", { timeoutMs: 30000, maxBytes: 64 * 1024 * 1024 })
+    : { ok: false, file: null, reservation: null, result: { status: 1, stdout: "", stderr: "snapshot failed", duration_ms: 0 } };
+  const r2 = received.result;
   const logFile = writeLog(artifacts, "screenshot.log", [commandLog("hdc snapshot_display", r1), commandLog("hdc file recv", r2)].join("\n\n"));
-  const ok = r1.status === 0 && r2.status === 0 && existsFile(local);
-  print(result(ok ? "ok" : hdcResultStatus([r1, r2]), {
-    artifacts: ok ? [{ type: "app_screenshot", path: local }, { type: "verify_output", path: logFile }] : [{ type: "verify_output", path: logFile }],
+  revalidateHdcReceive(received);
+  const finalR2 = received.result;
+  const ok = r1.status === 0 && finalR2.status === 0 && received.ok;
+  print(result(ok ? "ok" : hdcResultStatus([r1, finalR2]), {
+    artifacts: ok ? [{ type: "app_screenshot", path: received.file }, { type: "verify_output", path: logFile }] : [{ type: "verify_output", path: logFile }],
     errors: ok ? [] : ["hdc screenshot failed."]
   }), ok ? 0 : 1);
 }
 function cmdDumpLayout(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
-  const stamp = Date.now();
-  const remote = `/data/local/tmp/veripilot-ui-${stamp}.json`;
-  const local = path.join(artifacts, `ui-layout-${stamp}.json`);
-  ensureDir(artifacts);
+  const remote = `/data/local/tmp/veripilot-ui-${randomArtifactToken()}.json`;
   const r1 = runHdc(d, ["shell", "uitest", "dumpLayout", "-p", remote], { timeoutMs: 30000 });
-  const r2 = r1.status === 0 ? runHdc(d, ["file", "recv", remote, local], { timeoutMs: 30000 }) : { status: 1, stdout: "", stderr: "dumpLayout failed", duration_ms: 0 };
+  const received = r1.status === 0
+    ? receiveHdcFile(d, remote, artifacts, "ui-layout", ".json", { timeoutMs: 30000, maxBytes: 16 * 1024 * 1024 })
+    : { ok: false, file: null, reservation: null, result: { status: 1, stdout: "", stderr: "dumpLayout failed", duration_ms: 0 } };
+  const r2 = received.result;
   const logFile = writeLog(artifacts, "dump-layout.log", [commandLog("hdc uitest dumpLayout", r1), commandLog("hdc file recv", r2)].join("\n\n"));
-  const ok = r1.status === 0 && r2.status === 0 && existsFile(local);
-  print(result(ok ? "ok" : hdcResultStatus([r1, r2]), {
-    artifacts: ok ? [{ type: "verify_output", path: local }, { type: "verify_output", path: logFile }] : [{ type: "verify_output", path: logFile }],
-    errors: ok ? [] : ["hdc dump-layout failed."]
+  const expected = String(process.env.VERIPILOT_UI_EXPECT || "").trim();
+  if (expected.length > 256) throw new Error("VERIPILOT_UI_EXPECT must be at most 256 characters");
+  let assertionMatched = false;
+  if (expected && received.ok) {
+    try {
+      assertionMatched = readReceive(received.reservation, "utf8").toLocaleLowerCase().includes(expected.toLocaleLowerCase());
+    } catch {
+      received.ok = false;
+      received.file = null;
+      received.result = { ...received.result, status: 1, error: "unsafe HDC receive destination while reading layout" };
+    }
+  }
+  revalidateHdcReceive(received);
+  const finalR2 = received.result;
+  const ok = r1.status === 0 && finalR2.status === 0 && received.ok && (!expected || assertionMatched);
+  print(result(ok ? "ok" : expected && received.ok && !assertionMatched ? "failed" : hdcResultStatus([r1, finalR2]), {
+    artifacts: ok ? [{ type: "verify_output", path: received.file }, { type: "verify_output", path: logFile }] : [{ type: "verify_output", path: logFile }],
+    ui_assertion: {
+      required: Boolean(expected),
+      expected: expected || null,
+      matched: Boolean(expected && assertionMatched),
+      evidence_path: received.ok ? received.file : null
+    },
+    errors: ok ? [] : [expected && received.ok && !assertionMatched ? "dumped UI layout did not contain VERIPILOT_UI_EXPECT." : "hdc dump-layout failed."]
   }), ok ? 0 : 1);
 }
 function cmdClick(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const pair = process.env.VERIPILOT_UI_CLICK ? process.env.VERIPILOT_UI_CLICK.split(/[,\s]+/) : [];
   const x = process.env.VERIPILOT_UI_X || pair[0];
   const y = process.env.VERIPILOT_UI_Y || pair[1];
   if (!x || !y) print(result("blocked", { errors: ["Set VERIPILOT_UI_X/VERIPILOT_UI_Y or VERIPILOT_UI_CLICK=x,y for click."] }), 2);
-  const r = runHdc(d, ["shell", "uitest", "uiInput", "click", String(x), String(y)], { timeoutMs: 30000 });
-  const logFile = writeLog(artifacts, "click.log", commandLog(`hdc uitest uiInput click ${x} ${y}`, r));
+  const safeX = validatedInteger(x, "click x");
+  const safeY = validatedInteger(y, "click y");
+  const r = runHdc(d, ["shell", "uitest", "uiInput", "click", safeX, safeY], { timeoutMs: 30000 });
+  const logFile = writeLog(artifacts, "click.log", commandLog(`hdc uitest uiInput click ${safeX} ${safeY}`, r));
   print(result(r.status === 0 ? "ok" : hdcResultStatus([r]), {
     artifacts: [{ type: "verify_output", path: logFile }],
     errors: r.status === 0 ? [] : ["hdc click failed."]
   }), r.status === 0 ? 0 : 1);
 }
 function cmdUnlock(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const swipe = splitArgs(process.env.VERIPILOT_UNLOCK_SWIPE || "660 2500 660 300 600");
-  const r = runHdc(d, ["shell", "uitest", "uiInput", "swipe", ...swipe], { timeoutMs: 30000 });
-  const logFile = writeLog(artifacts, "unlock.log", commandLog(`hdc uitest uiInput swipe ${swipe.join(" ")}`, r));
+  if (swipe.length !== 5) throw new Error("VERIPILOT_UNLOCK_SWIPE must contain x1 y1 x2 y2 duration");
+  const safeSwipe = swipe.map((value, index) => validatedInteger(value, index === 4 ? "unlock duration" : `unlock coordinate ${index + 1}`, { min: 0, max: index === 4 ? 60000 : 100000 }));
+  const r = runHdc(d, ["shell", "uitest", "uiInput", "swipe", ...safeSwipe], { timeoutMs: 30000 });
+  const logFile = writeLog(artifacts, "unlock.log", commandLog(`hdc uitest uiInput swipe ${safeSwipe.join(" ")}`, r));
   print(result(r.status === 0 ? "ok" : hdcResultStatus([r]), {
     artifacts: [{ type: "verify_output", path: logFile }],
     errors: r.status === 0 ? [] : ["hdc unlock swipe failed."]
   }), r.status === 0 ? 0 : 1);
 }
 function cmdAaStart(rest) {
-  const artifacts = resolveRepoPath(arg(rest, "--artifacts", ".veripilot-deveco"));
+  const artifacts = artifactsDirectory(rest);
   const d = detect();
   const bundle = process.env.VERIPILOT_BUNDLE_NAME;
   const ability = process.env.VERIPILOT_ABILITY || "EntryAbility";
   if (!bundle) print(result("blocked", { errors: ["VERIPILOT_BUNDLE_NAME is required for aa-start."] }), 2);
-  const r = runHdc(d, ["shell", "aa", "start", "-a", ability, "-b", bundle], { timeoutMs: 30000 });
-  const logFile = writeLog(artifacts, "aa-start.log", commandLog(`hdc aa start -a ${ability} -b ${bundle}`, r));
+  const safeBundle = validatedRemoteToken(bundle, "VERIPILOT_BUNDLE_NAME", /^[A-Za-z][A-Za-z0-9_.]{0,255}$/);
+  const safeAbility = validatedRemoteToken(ability, "VERIPILOT_ABILITY", /^[A-Za-z][A-Za-z0-9_.]{0,255}$/);
+  const r = runHdc(d, ["shell", "aa", "start", "-a", safeAbility, "-b", safeBundle], { timeoutMs: 30000 });
+  const logFile = writeLog(artifacts, "aa-start.log", commandLog(`hdc aa start -a ${safeAbility} -b ${safeBundle}`, r));
   print(result(r.status === 0 ? "ok" : hdcResultStatus([r]), {
     artifacts: [{ type: "verify_output", path: logFile }],
     errors: r.status === 0 ? [] : ["hdc aa-start failed."]
@@ -1081,11 +1406,17 @@ module.exports = {
   detect,
   doctorJson,
   normalizeStudioHomeCandidate,
+  quoteWindowsShellArg,
   resolveCliHome,
   resolveDevEcoCli,
   resolveSdkHome,
   resolveStudioHome,
-  runCli
+  runCli,
+  toolchainStatus,
+  validatedInteger,
+  validatedRemoteText,
+  validatedRemoteToken,
+  writeLog
 };
 
 if (require.main === module) runCli();

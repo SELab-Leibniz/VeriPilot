@@ -88,7 +88,8 @@
           "side_effects": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": ["read_project", "write_project", "write_project_build_cache", "write_artifacts", "device_io"]
             }
           },
           "evidence": {
@@ -97,15 +98,10 @@
               "type": "string",
               "enum": [
                 "hap_artifact",
-                "signed_hap",
                 "build_log",
                 "verify_output",
                 "app_screenshot",
-                "test_results",
-                "stage_task_summary",
-                "human_confirmation",
-                "visual_deferral",
-                "review_notes"
+                "test_results"
               ]
             }
           },
@@ -113,7 +109,8 @@
             "type": "string"
           },
           "output_schema": {
-            "type": "string"
+            "type": "string",
+            "enum": ["veripilot.adapter_result.v1", "veripilot.adapter_doctor.v1"]
           }
         }
       }

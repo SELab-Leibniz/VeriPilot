@@ -65,7 +65,7 @@ description: IR 生成与交互：把用户的感性、模糊、自然语言输�
 
 ## 输出
 
-写入 `VeriPilotWorkspace/<req-id>/IR.md`，先 `.tmp` 后 rename。推荐固定结构：
+写入 `VeriPilotWorkspace/<req-id>/IR.md` 时，使用同目录随机命名、排他创建的临时文件，完成 `fsync` 后再 rename；不要使用可预测的固定 `.tmp` 路径。推荐固定结构：
 
 ```markdown
 # <产品名> - 产品需求文档
