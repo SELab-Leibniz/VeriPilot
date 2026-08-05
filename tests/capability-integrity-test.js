@@ -9,6 +9,7 @@ const runner = require("../lib/capability-runner.js");
 const registry = require("../lib/capability-registry.js");
 const projectLock = require("../lib/lock.js");
 const projectRevision = require("../lib/project-revision.js");
+const qaBinding = require("../lib/qa-binding.js");
 
 const repoRoot = path.resolve(__dirname, "..");
 const runnerPath = path.join(repoRoot, "lib", "capability-runner.js");
@@ -309,6 +310,39 @@ function testProjectRevisionIncludesUserNamedAndHiddenDirectories() {
   }
 }
 
+function testRevisionDigestsUseLocaleIndependentCodeUnitOrder() {
+  const root = tempDir("vp-revision-code-unit-order");
+  try {
+    const project = path.join(root, "project");
+    const request = path.join(root, "request");
+    write(path.join(project, "z.ets"), "z");
+    write(path.join(project, "ä.ets"), "umlaut");
+    write(path.join(request, "artifacts", "m1-a-b.json"), "hyphen-evidence");
+    write(path.join(request, "artifacts", "m1-a_b.json"), "underscore-evidence");
+
+    const rawHash = value => crypto.createHash("sha256").update(value).digest("hex");
+    const expectedProject = crypto.createHash("sha256");
+    for (const [name, contents] of [["z.ets", "z"], ["ä.ets", "umlaut"]]) {
+      expectedProject.update(name).update("\0").update(rawHash(contents)).update("\n");
+    }
+    assert.strictEqual(projectRevision.projectSourceRevision(project).hash, expectedProject.digest("hex"));
+
+    const expectedEvidence = crypto.createHash("sha256");
+    for (const [name, contents] of [
+      ["artifacts/m1-a-b.json", "hyphen-evidence"],
+      ["artifacts/m1-a_b.json", "underscore-evidence"]
+    ]) {
+      expectedEvidence.update(name).update("\0").update(rawHash(contents)).update("\n");
+    }
+    assert.strictEqual(
+      qaBinding.milestoneEvidenceRevision(request, "M1", []).hash,
+      expectedEvidence.digest("hex")
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 function testColocatedRequestMetadataDoesNotSelfInvalidateSourceRevision() {
   const root = tempDir("vp-colocated-request-project");
   try {
@@ -586,6 +620,7 @@ function testEvidenceRejectsFilenameOnlyBinaryClaims() {
 const tests = [
   testOutputSchemaValidation,
   testProjectRevisionIncludesUserNamedAndHiddenDirectories,
+  testRevisionDigestsUseLocaleIndependentCodeUnitOrder,
   testColocatedRequestMetadataDoesNotSelfInvalidateSourceRevision,
   testCreateUsesParentLockWithoutTouchingEmptyTarget,
   testValidatedRunnerProvenanceAndUniqueArchives,

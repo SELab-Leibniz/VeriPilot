@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.verikit-sr-coverage.v1.schema.json",
+  "title": "VeriPilot per-SR VeriKit coverage over a certified pre-mutation log prefix",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "schema_revision", "policy", "claim_contract_hash", "workflow_contract_hash", "evidence_manifest", "evidence_manifest_hash", "skill_call_log", "pre_mutation_boundary", "invocation_receipts", "required_skills", "confirmed_skills", "missing_skills", "invoked_before_source_edit", "per_sr", "status", "verified_at", "coverage_hash"],
+  "properties": {
+    "schema_version": { "const": "veripilot.verikit_sr_coverage.v1" }, "schema_revision": { "const": 1 },
+    "policy": { "const": "per_sr_claim_bound_and_pre_mutation" }, "claim_contract_hash": { "$ref": "#/$defs/taggedHash" }, "workflow_contract_hash": { "$ref": "#/$defs/rawHash" },
+    "evidence_manifest": { "$ref": "veripilot.evidence-revision-manifest.v1.schema.json" }, "evidence_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "skill_call_log": { "$ref": "#/$defs/log" }, "pre_mutation_boundary": { "$ref": "#/$defs/boundary" },
+    "invocation_receipts": { "type": "array", "items": { "$ref": "#/$defs/receipt" }, "uniqueItems": true },
+    "required_skills": { "$ref": "#/$defs/skills" }, "confirmed_skills": { "$ref": "#/$defs/skills" }, "missing_skills": { "$ref": "#/$defs/skills" },
+    "invoked_before_source_edit": { "type": "boolean" }, "per_sr": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/srCoverage" } },
+    "status": { "enum": ["complete", "incomplete"] }, "verified_at": { "$ref": "#/$defs/timestamp" }, "coverage_hash": { "$ref": "#/$defs/taggedHash" }
+  },
+  "$defs": {
+    "rawHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "taggedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" }, "milestone": { "type": "string", "pattern": "^M[1-9][0-9]*$" },
+    "timestamp": { "type": "string", "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "skill": { "type": "string", "pattern": "^verikit:[a-z0-9][a-z0-9-]*$" }, "skills": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/skill" } },
+    "ids": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "evidenceRef": { "type": "object", "additionalProperties": false, "required": ["path", "sha256"], "properties": { "path": { "allOf": [{ "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/projectPath" }, { "pattern": "^artifacts/" }] }, "sha256": { "$ref": "#/$defs/rawHash" } } },
+    "sourceRecord": { "type": "object", "additionalProperties": false, "required": ["parser", "log_ref", "line_number", "record_hash"], "properties": { "parser": { "const": "veripilot.safe-artifacts-jsonl.v1" }, "log_ref": { "$ref": "#/$defs/evidenceRef" }, "line_number": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }, "record_hash": { "$ref": "#/$defs/rawHash" } } },
+    "receipt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "schema_revision", "source", "source_record", "claim_contract_hash", "workflow_contract_hash", "milestone_id", "sr_id", "selection_status", "skill", "selection_reason", "selection_reason_hash", "claim_ids", "invocation_index", "observed_at", "receipt_id"],
+      "properties": {
+        "schema_version": { "const": "veripilot.verikit_invocation_receipt.v1" }, "schema_revision": { "const": 1 }, "source": { "const": "veripilot.skill_call.v1" }, "source_record": { "$ref": "#/$defs/sourceRecord" },
+        "claim_contract_hash": { "$ref": "#/$defs/taggedHash" }, "workflow_contract_hash": { "$ref": "#/$defs/rawHash" }, "milestone_id": { "$ref": "#/$defs/milestone" }, "sr_id": { "$ref": "#/$defs/id" },
+        "selection_status": { "enum": ["selected", "not_applicable"] }, "skill": { "oneOf": [{ "$ref": "#/$defs/skill" }, { "type": "null" }] },
+        "selection_reason": { "type": "string", "minLength": 8, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" }, "selection_reason_hash": { "$ref": "#/$defs/rawHash" }, "claim_ids": { "$ref": "#/$defs/ids" },
+        "invocation_index": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }, "observed_at": { "$ref": "#/$defs/timestamp" }, "receipt_id": { "$ref": "#/$defs/taggedHash" }
+      },
+      "oneOf": [
+        { "properties": { "selection_status": { "const": "selected" }, "skill": { "$ref": "#/$defs/skill" } } },
+        { "properties": { "selection_status": { "const": "not_applicable" }, "skill": { "type": "null" } } }
+      ]
+    },
+    "log": { "type": "object", "additionalProperties": false, "required": ["parser", "evidence_ref", "lines"], "properties": { "parser": { "const": "veripilot.safe-artifacts-jsonl.v1" }, "evidence_ref": { "$ref": "#/$defs/evidenceRef" }, "lines": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2, "pattern": "^[^\\r\\n]+$" } } } },
+    "boundary": { "type": "object", "additionalProperties": false, "required": ["parser", "evidence_ref", "normalized_json"], "properties": { "parser": { "const": "veripilot.pre-mutation-boundary.v1" }, "evidence_ref": { "$ref": "#/$defs/evidenceRef" }, "normalized_json": { "type": "string", "minLength": 2, "pattern": "^[^\\r\\n]+$" } } },
+    "requirement": { "type": "object", "additionalProperties": false, "required": ["skill", "claim_ids"], "properties": { "skill": { "$ref": "#/$defs/skill" }, "claim_ids": { "$ref": "#/$defs/ids" } } },
+    "noKitReason": { "type": "object", "additionalProperties": false, "required": ["claim_id", "reason"], "properties": { "claim_id": { "$ref": "#/$defs/id" }, "reason": { "type": "string", "minLength": 8, "pattern": "\\S" } } },
+    "srCoverage": { "type": "object", "additionalProperties": false, "required": ["sr_id", "claim_ids", "decision_status", "requirements", "confirmed_skills", "missing_skills", "no_kit_reasons", "assessment_status", "status"], "properties": {
+      "sr_id": { "$ref": "#/$defs/id" }, "claim_ids": { "$ref": "#/$defs/ids" }, "decision_status": { "enum": ["selected", "not_applicable"] }, "requirements": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/requirement" } },
+      "confirmed_skills": { "$ref": "#/$defs/skills" }, "missing_skills": { "$ref": "#/$defs/skills" }, "no_kit_reasons": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/noKitReason" } },
+      "assessment_status": { "enum": ["complete", "incomplete"] }, "status": { "enum": ["complete", "incomplete"] }
+    } }
+  }
+}

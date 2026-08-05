@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/semantic-verification.v1.schema.json",
+  "title": "VeriPilot multidimensional semantic verification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "schema_revision", "protocol_version", "protocol_fingerprint",
+    "component_id", "stage_id", "semantic_head", "transition_hash", "closure_scope",
+    "integrity_status", "schema_status", "semantic_closure", "authority_status",
+    "projection_status", "discrepancy_status", "evidence_status", "release_status",
+    "diagnostics", "report_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.semantic_verification.v1" },
+    "schema_revision": { "const": 1 },
+    "protocol_version": { "const": "1.0.0" },
+    "protocol_fingerprint": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+    "component_id": {
+      "oneOf": [
+        { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+        { "type": "null" }
+      ]
+    },
+    "stage_id": {
+      "oneOf": [
+        { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+        { "type": "null" }
+      ]
+    },
+    "semantic_head": {
+      "oneOf": [
+        { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+        { "type": "null" }
+      ]
+    },
+    "transition_hash": {
+      "oneOf": [
+        { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+        { "type": "null" }
+      ]
+    },
+    "closure_scope": { "enum": ["global", "local", "partial"] },
+    "integrity_status": { "enum": ["verified", "failed"] },
+    "schema_status": { "enum": ["conformant", "failed"] },
+    "semantic_closure": { "enum": ["full", "partial", "failed"] },
+    "authority_status": { "enum": ["preserved", "violated"] },
+    "projection_status": { "enum": ["not_assessed", "complete", "partial", "failed"] },
+    "discrepancy_status": { "enum": ["clean", "open", "resolved"] },
+    "evidence_status": { "enum": ["not_assessed", "missing", "partial", "proven", "failed"] },
+    "release_status": { "enum": ["blocked", "provisional"] },
+    "diagnostics": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "blocking"],
+        "properties": {
+          "code": { "$ref": "semantic-common.v1.schema.json#/$defs/nonEmptyString" },
+          "message": { "$ref": "semantic-common.v1.schema.json#/$defs/nonEmptyString" },
+          "blocking": { "type": "boolean" },
+          "path": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "field": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "value": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "claim_id": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "output_claim_id": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "discrepancy_id": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "decision_ref": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "authority": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "status": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "disposition": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "protocol_version": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" },
+          "protocol_fingerprint": { "$ref": "semantic-common.v1.schema.json#/$defs/diagnosticDetail" }
+        }
+      }
+    },
+    "report_hash": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" }
+  }
+}

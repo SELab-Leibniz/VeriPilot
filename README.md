@@ -256,6 +256,25 @@ The deterministic checks are designed to fail closed:
 
 These controls make evidence auditable; they do not replace review of the generated application, its privacy behavior, security design, or release-signing configuration.
 
+## Integrity contract foundation
+
+This repository also includes dependency-free contract modules for the next runtime generation. They are deliberately pure: callers provide plain JSON-compatible snapshots containing already trusted local revisions and evidence digests, and the modules validate, normalize, bind, and seal those values without reading files, starting processes, or mutating workflow state.
+
+The foundation covers:
+
+- semantic capsules, explicit claim dispositions, discrepancy closure, and authority-preserving transitions in `lib/semantic-integrity.js`;
+- acceptance manifests that bind a verified global semantic transition, the exact frozen Milestone-plan bytes, the planning-validation exchange, and a complete one-to-one semantic claim projection in `lib/verification-commit.js`;
+- sealed project and evidence entry manifests that reproduce the aggregate revisions and make file or evidence membership independently checkable in `lib/revision-manifest.js`;
+- claim contracts whose mutation scope includes claim subjects and required-obligation subjects only, manifest-backed observations, deterministic oracle verdicts, and revision-bound release closure in `lib/verification-commit.js`;
+- per-SR VeriKit selection, explicit no-Kit assessments, and receipts tied to a digest-bound pre-mutation log prefix in `lib/verikit-coverage.js`;
+- narrow, additive scope-amendment proposals backed by typed reachability proofs and, for human-authorized widening, exact typed approval evidence in `lib/scope-amendment.js`; automated proposals cannot authorize changed files outside the original claim scope, while an exact typed human approval can;
+- aggregate release seals over a ready verification commit, complete VeriKit coverage, a contiguous amendment chain, and an exhaustive baseline-to-final project change set in `lib/project-seal.js`; and
+- experimental Gate and milestone-plan contracts in `lib/experimental-contracts/`, with portable strict schemas under `schemas/experimental/`.
+
+The matching Draft 2020-12 schemas under `schemas/` reject unknown fields and define the portable structural surface. The JavaScript validators additionally recompute hashes, exact manifest differences, canonical ordering, lineage, timestamps, and cross-document identity. Verification claims must preserve one authoritative output claim statement exactly; richer split or merge projections fail closed until a separately evidence-bound projection protocol exists. Project sealing rejects deletions, paths outside the final recorded scope, and changes outside the original claim scope unless the exact added path has typed human approval. Hard milestone ordering is represented only by `depends_on`; softer sequencing and relationship metadata must remain separate and cannot silently become blockers.
+
+These modules are not yet the authoritative `/veripilot:pilot` persistence or execution path. They validate supplied snapshots and certificates; they do not make an untrusted producer authoritative merely by hashing its output. The current hardened state, lock, adapter, and evidence pipeline remain authoritative until a later migration wires the new contracts through the same atomic artifact and project-lock boundaries. In particular, no experimental contract directly adopts another branch's storage implementation.
+
 ## Repository layout
 
 ```text
@@ -264,14 +283,14 @@ adapters/             Bundled external capability adapters
 agents/               Implementation and machine-review agent definitions
 commands/             Claude Code slash-command instructions
 hooks/                Optional Claude Code settings fragment
-lib/                  Deterministic workflow, integrity, state, and evidence tools
-schemas/              Adapter and capability JSON schemas
+lib/                  Deterministic workflow, integrity, state, evidence, and next-generation contract tools
+schemas/              Strict semantic, verification, runtime-contract, adapter, and capability JSON schemas
 skills/               VeriPilot workflow skills
 templates/            Request, contract, state, and evidence templates
 tests/                Portable and PowerShell regression suites
 ```
 
-All command-line helpers in `lib/` support `--help`.
+Executable command-line helpers in `lib/` support `--help`; pure contract modules expose CommonJS APIs instead.
 
 ## Development and tests
 

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.dev/schemas/experimental/veripilot.milestones.v0.2.schema.json",
+  "title": "Experimental VeriPilot Milestone Plan v0.2",
+  "$comment": "The schema validates parsed structure. milestone-plan.js additionally rejects duplicate object keys, invalid UTF-8, oversized input, and binds the exact frozen bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "implementation_order", "milestones", "srs"],
+  "properties": {
+    "schema_version": { "const": "veripilot.milestones.v0.2" },
+    "implementation_order": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/milestoneId" }
+    },
+    "milestones": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/milestone" }
+    },
+    "srs": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/sr" }
+    }
+  },
+  "$defs": {
+    "milestoneId": { "type": "string", "maxLength": 128, "pattern": "^M[1-9][0-9]*$" },
+    "srId": { "type": "string", "maxLength": 128, "pattern": "^SR-[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "safeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "nonEmptyString": { "type": "string", "pattern": "\\S" },
+    "expectedVeriKit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kit", "purpose", "sr_ids"],
+      "properties": {
+        "kit": { "$ref": "#/$defs/safeId" },
+        "purpose": { "$ref": "#/$defs/nonEmptyString" },
+        "sr_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/srId" }
+        }
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sr_ids", "depends_on", "acceptance_goals", "expected_verikit"],
+      "properties": {
+        "id": { "$ref": "#/$defs/milestoneId" },
+        "sr_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/srId" }
+        },
+        "depends_on": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/milestoneId" },
+          "description": "Hard blocking dependencies only; advisory relations are represented separately."
+        },
+        "acceptance_goals": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "expected_verikit": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/expectedVeriKit" }
+        }
+      }
+    },
+    "sr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "milestone_id", "depends_on"],
+      "properties": {
+        "id": { "$ref": "#/$defs/srId" },
+        "milestone_id": { "$ref": "#/$defs/milestoneId" },
+        "depends_on": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/srId" },
+          "description": "Hard blocking dependencies only; advisory relations are represented separately."
+        }
+      }
+    }
+  }
+}
