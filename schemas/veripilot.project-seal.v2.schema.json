@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.project-seal.v2.schema.json",
+  "title": "VeriPilot aggregate project seal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "schema_revision",
+    "status",
+    "milestone_id",
+    "attempt",
+    "claim_contract_hash",
+    "acceptance_manifest_hash",
+    "semantic_head",
+    "pilot_plan_hash",
+    "milestone_plan_digest",
+    "project_manifest_hash",
+    "evidence_manifest_hash",
+    "workflow_contract_revision",
+    "project_source_revision",
+    "milestone_evidence_revision",
+    "verification",
+    "verikit",
+    "project_change_set",
+    "planned_scope_hash",
+    "final_scope_hash",
+    "scope_amendments",
+    "policy",
+    "sealed_at",
+    "seal_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.project_seal.v2" },
+    "schema_revision": { "const": 2 },
+    "status": { "const": "sealed" },
+    "milestone_id": { "type": "string", "pattern": "^M[1-9][0-9]*$" },
+    "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "claim_contract_hash": { "$ref": "#/$defs/taggedHash" },
+    "acceptance_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "semantic_head": { "$ref": "#/$defs/taggedHash" },
+    "pilot_plan_hash": { "$ref": "#/$defs/rawHash" },
+    "milestone_plan_digest": { "$ref": "#/$defs/rawHash" },
+    "project_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "evidence_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "workflow_contract_revision": { "$ref": "veripilot.verification-commit.v3.schema.json#/$defs/workflowRevision" },
+    "project_source_revision": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/revision" },
+    "milestone_evidence_revision": { "$ref": "veripilot.evidence-revision-manifest.v1.schema.json#/$defs/revision" },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit_hash", "release_status"],
+      "properties": {
+        "commit_hash": { "$ref": "#/$defs/taggedHash" },
+        "release_status": { "const": "ready" }
+      }
+    },
+    "verikit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["coverage_hash", "status"],
+      "properties": {
+        "coverage_hash": { "$ref": "#/$defs/taggedHash" },
+        "status": { "const": "complete" }
+      }
+    },
+    "project_change_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["change_set_hash", "base_project_manifest_hash", "base_project_hash", "changes"],
+      "properties": {
+        "change_set_hash": { "$ref": "#/$defs/taggedHash" },
+        "base_project_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+        "base_project_hash": { "$ref": "#/$defs/rawHash" },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "veripilot.project-change-set.v1.schema.json#/$defs/change" }
+        }
+      }
+    },
+    "planned_scope_hash": { "$ref": "#/$defs/taggedHash" },
+    "final_scope_hash": { "$ref": "#/$defs/taggedHash" },
+    "scope_amendments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sequence", "amendment_hash", "project_source_hash"],
+        "properties": {
+          "sequence": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "amendment_hash": { "$ref": "#/$defs/taggedHash" },
+          "project_source_hash": { "$ref": "#/$defs/rawHash" }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "require_release_ready_commit",
+        "require_complete_verikit_coverage",
+        "require_revision_bound_evidence",
+        "require_human_scope_change_authorization",
+        "permit_unrecorded_scope_change"
+      ],
+      "properties": {
+        "require_release_ready_commit": { "const": true },
+        "require_complete_verikit_coverage": { "const": true },
+        "require_revision_bound_evidence": { "const": true },
+        "require_human_scope_change_authorization": { "const": true },
+        "permit_unrecorded_scope_change": { "const": false }
+      }
+    },
+    "sealed_at": { "$ref": "#/$defs/timestamp" },
+    "seal_hash": { "$ref": "#/$defs/taggedHash" }
+  },
+  "$defs": {
+    "rawHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "taggedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    }
+  }
+}

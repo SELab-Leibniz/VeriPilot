@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.project-revision-manifest.v1.schema.json",
+  "title": "VeriPilot project revision manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "schema_revision", "revision", "entries", "manifest_hash"],
+  "properties": {
+    "schema_version": { "const": "veripilot.project_revision_manifest.v1" },
+    "schema_revision": { "const": 1 },
+    "revision": { "$ref": "#/$defs/revision" },
+    "entries": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/entry" } },
+    "manifest_hash": { "$ref": "#/$defs/taggedHash" }
+  },
+  "$defs": {
+    "rawHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "taggedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "projectPath": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?!\\s)(?!.*(?:/\\s|\\s(?:/|$)))(?!.*[\\u0000-\\u001f\\u007f<>:\"|?*])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\.(?:/|$))(?!.*(?:^|/)[^/]{256})(?!.*(?:^|/)(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])(?:\\.|/|$))[^\\\\/]+(?:/[^\\\\/]+)*$" },
+    "entry": { "type": "object", "additionalProperties": false, "required": ["path", "sha256"], "properties": { "path": { "$ref": "#/$defs/projectPath" }, "sha256": { "$ref": "#/$defs/rawHash" } } },
+    "revision": { "type": "object", "additionalProperties": false, "required": ["algorithm", "hash", "file_count"], "properties": { "algorithm": { "const": "sha256-path-content-v1" }, "hash": { "$ref": "#/$defs/rawHash" }, "file_count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 } } }
+  }
+}

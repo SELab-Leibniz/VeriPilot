@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.dev/schemas/experimental/veripilot.planning-validation-result.v0.2.schema.json",
+  "title": "Experimental VeriPilot Planning Validation Result v0.2",
+  "$comment": "request_digest binds the result to the complete canonical planning-validation request, including validator and artifact references.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request-id",
+    "subject",
+    "attempt-id",
+    "validation-call-id",
+    "plan-digest",
+    "request_digest",
+    "status",
+    "errors"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.planning-validation-result.v0.2" },
+    "request-id": { "$ref": "#/$defs/safeId" },
+    "subject": { "const": "stage-3-planning" },
+    "attempt-id": { "type": "string", "maxLength": 128, "pattern": "^attempt-[0-9]{3,}$" },
+    "validation-call-id": { "type": "string", "maxLength": 128, "pattern": "^validation-call-[0-9]{3,}$" },
+    "plan-digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "request_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "status": { "enum": ["valid", "invalid", "unavailable"] },
+    "errors": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/validationError" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "valid" } }, "required": ["status"] },
+      "then": { "properties": { "errors": { "maxItems": 0 } } }
+    },
+    {
+      "if": {
+        "properties": { "status": { "enum": ["invalid", "unavailable"] } },
+        "required": ["status"]
+      },
+      "then": { "properties": { "errors": { "minItems": 1 } } }
+    }
+  ],
+  "$defs": {
+    "nonEmptyString": { "type": "string", "pattern": "\\S" },
+    "safeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "validationError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "path", "message"],
+      "properties": {
+        "code": { "$ref": "#/$defs/nonEmptyString" },
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "message": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/semantic-transition.v1.schema.json",
+  "title": "VeriPilot semantic transformation certificate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "schema_revision", "protocol_version", "protocol_fingerprint",
+    "request_id", "component_id", "stage_id", "input_semantic_head", "closure_scope", "records",
+    "output_claims", "created_records", "decisions", "discrepancies", "artifact_refs", "artifact_bindings",
+    "transition_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.semantic_transition.v1" },
+    "schema_revision": { "const": 1 },
+    "protocol_version": { "const": "1.1.0" },
+    "protocol_fingerprint": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+    "request_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+    "component_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+    "stage_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+    "input_semantic_head": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+    "closure_scope": { "enum": ["global", "local", "partial"] },
+    "records": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/transitionRecord" }
+    },
+    "output_claims": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/claim" }
+    },
+    "created_records": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/createdRecord" }
+    },
+    "decisions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/decision" }
+    },
+    "discrepancies": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-discrepancy.v1.schema.json" }
+    },
+    "artifact_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/safeRelativePath" }
+    },
+    "artifact_bindings": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "$ref": "semantic-common.v1.schema.json#/$defs/safeRelativePath" },
+          "sha256": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" }
+        }
+      }
+    },
+    "transition_hash": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" }
+  }
+}

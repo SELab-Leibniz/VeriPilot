@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.dev/schemas/experimental/veripilot.planning-validation-request.v0.2.schema.json",
+  "title": "Experimental VeriPilot Planning Validation Request v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request-id",
+    "subject",
+    "attempt-id",
+    "validation-call-id",
+    "validator_ref",
+    "plan_ref",
+    "snapshot_ref",
+    "plan-digest"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.planning-validation-request.v0.2" },
+    "request-id": { "$ref": "#/$defs/safeId" },
+    "subject": { "const": "stage-3-planning" },
+    "attempt-id": { "type": "string", "maxLength": 128, "pattern": "^attempt-[0-9]{3,}$" },
+    "validation-call-id": { "type": "string", "maxLength": 128, "pattern": "^validation-call-[0-9]{3,}$" },
+    "validator_ref": { "$ref": "#/$defs/safeId" },
+    "plan_ref": { "$ref": "#/$defs/relativeRef" },
+    "snapshot_ref": { "$ref": "#/$defs/relativeRef" },
+    "plan-digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  },
+  "$defs": {
+    "safeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "relativeRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+        "pattern": "^(?!/|[A-Za-z]:)(?!\\s)(?!.*(?:/\\s|\\s(?:/|$)))(?!.*[\\u0000-\\u001f\\u007f<>:\"|?*])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\.(?:/|$))(?!.*(?:^|/)(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])(?:\\.|/|$))[^\\\\/]{1,255}(?:/[^\\\\/]{1,255})*$"
+    }
+  }
+}
