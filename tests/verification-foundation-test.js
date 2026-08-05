@@ -84,8 +84,7 @@ function evidenceManifestFromEntries(entries) {
   return revisionManifest.createEvidenceManifest({ revision, entries: ordered });
 }
 
-function semanticClaim(claimId) {
-  const sourceHash = semantic.sha("authoritative-requirements");
+function semanticClaim(claimId, sourceHash) {
   return {
     claim_id: claimId,
     kind: "functional",
@@ -94,7 +93,7 @@ function semanticClaim(claimId) {
     priority: "must",
     applicability: "delivery",
     status: "active",
-    source_refs: [{ artifact_id: "requirements", sha256: sourceHash }]
+    source_refs: [{ artifact_id: "SR.md", sha256: sourceHash }]
   };
 }
 
@@ -181,19 +180,18 @@ function fixture() {
     entries: authorizationEntries
   });
 
-  const sourceHash = semantic.sha("authoritative-requirements");
+  const srSourceHash = `sha256:${workflowRevision.components["SR.md"]}`;
   const semanticInput = semantic.createCapsule({
+    request_id: "request-1",
     root_origin: "orchestrated",
     closure_scope: "global",
-    source_bundle: { artifacts: [{ artifact_id: "requirements", sha256: sourceHash, kind: "requirements" }] },
-    claims: [semanticClaim("SOURCE-A"), semanticClaim("SOURCE-B"), semanticClaim("SOURCE-C")]
-  });
-  const transition = semantic.createTransition(semanticInput, {
-    component_id: "planning",
-    stage_id: "stage-3",
-    records: ["SOURCE-A", "SOURCE-B", "SOURCE-C"].map(claimId => ({ input_claim_id: claimId, disposition: "preserved", output_claim_ids: [claimId], rationale: "The validated plan preserves this requirement." })),
-    output_claims: [semanticClaim("SOURCE-A"), semanticClaim("SOURCE-B"), semanticClaim("SOURCE-C")],
-    artifact_refs: ["spec/milestones.json"]
+    source_bundle: { artifacts: integrity.WORKFLOW_COMPONENTS.map(name => ({
+      artifact_id: name,
+      path: name,
+      sha256: `sha256:${workflowRevision.components[name]}`,
+      kind: "workflow-contract"
+    })) },
+    claims: [semanticClaim("SOURCE-A", srSourceHash), semanticClaim("SOURCE-B", srSourceHash), semanticClaim("SOURCE-C", srSourceHash)]
   });
   const plan = {
     schema_version: milestonePlan.MILESTONE_PLAN_SCHEMA_VERSION,
@@ -213,6 +211,14 @@ function fixture() {
   };
   const planJson = JSON.stringify(plan);
   const planDigest = milestonePlan.digestMilestonePlan(planJson);
+  const transition = semantic.createTransition(semanticInput, {
+    component_id: "planning",
+    stage_id: "stage-3",
+    records: ["SOURCE-A", "SOURCE-B", "SOURCE-C"].map(claimId => ({ input_claim_id: claimId, disposition: "preserved", output_claim_ids: [claimId], rationale: "The validated plan preserves this requirement." })),
+    output_claims: [semanticClaim("SOURCE-A", srSourceHash), semanticClaim("SOURCE-B", srSourceHash), semanticClaim("SOURCE-C", srSourceHash)],
+    artifact_refs: ["spec/milestones.json"],
+    artifact_bindings: [{ path: "spec/milestones.json", sha256: `sha256:${planDigest}` }]
+  });
   const planningReady = { schema_version: milestonePlan.PLANNING_READY_SCHEMA_VERSION, signal: "PLANNING_READY", "request-id": "request-1", subject: milestonePlan.PLANNING_SUBJECT, "attempt-id": "attempt-001", "plan-digest": planDigest, "affected-milestones": [] };
   const planningValidationRequest = { schema_version: milestonePlan.PLANNING_VALIDATION_REQUEST_SCHEMA_VERSION, "request-id": "request-1", subject: milestonePlan.PLANNING_SUBJECT, "attempt-id": "attempt-001", "validation-call-id": "validation-call-001", validator_ref: "milestones-validator", plan_ref: "spec/milestones.json", snapshot_ref: "artifacts/planning/plan.json", "plan-digest": planDigest };
   const planningValidationResult = { schema_version: milestonePlan.PLANNING_VALIDATION_RESULT_SCHEMA_VERSION, "request-id": "request-1", subject: milestonePlan.PLANNING_SUBJECT, "attempt-id": "attempt-001", "validation-call-id": "validation-call-001", "plan-digest": planDigest, request_digest: milestonePlan.planningValidationRequestDigest(planningValidationRequest), status: "valid", errors: [] };
@@ -224,6 +230,7 @@ function fixture() {
   const acceptanceManifest = verification.createAcceptanceManifest({
     semantic_input_capsule: semanticInput,
     semantic_transition: transition,
+    workflow_contract_revision: workflowRevision,
     planning_ready: planningReady,
     planning_validation_request: planningValidationRequest,
     planning_validation_result: planningValidationResult,
@@ -436,15 +443,189 @@ function testAcceptanceCompletenessAndDeterminism() {
     assertRootSchemaParity("veripilot.acceptance-manifest.v1.schema.json", fx.acceptanceManifest);
     assert.strictEqual(contractFor(fx, "M2").claims.length, 1, "global manifest must partition cleanly by milestone");
     assert.deepStrictEqual(fx.acceptanceManifest.authorized_milestones, ["M1", "M2"]);
+    assert.strictEqual(fx.acceptanceManifest.request_id, fx.planningReady["request-id"]);
+    assert.deepStrictEqual(fx.acceptanceManifest.workflow_contract_revision, fx.workflowRevision);
+    const acceptanceInput = overrides => ({
+      semantic_input_capsule: fx.semanticInput,
+      semantic_transition: fx.transition,
+      workflow_contract_revision: fx.workflowRevision,
+      planning_ready: fx.planningReady,
+      planning_validation_request: fx.planningValidationRequest,
+      planning_validation_result: fx.planningValidationResult,
+      planning_context: "initial",
+      milestone_plan_json: fx.planJson,
+      pilot_plan_hash: fx.workflowRevision.components["PilotPlan.md"],
+      expected_claims: fx.expectedClaims,
+      ...overrides
+    });
+    const otherReady = { ...fx.planningReady, "request-id": "request-other" };
+    const otherRequest = { ...fx.planningValidationRequest, "request-id": "request-other" };
+    const otherResult = {
+      ...fx.planningValidationResult,
+      "request-id": "request-other",
+      request_digest: milestonePlan.planningValidationRequestDigest(otherRequest)
+    };
+    expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+      planning_ready: otherReady,
+      planning_validation_request: otherRequest,
+      planning_validation_result: otherResult
+    })), "acceptance_request_identity_mismatch");
+    const staleComponents = { ...fx.workflowRevision.components, "SR.md": rawSha("stale request requirements\n") };
+    const staleWorkflowRevision = {
+      ...fx.workflowRevision,
+      hash: integrity.workflowRevisionHash(staleComponents),
+      components: staleComponents
+    };
+    expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+      workflow_contract_revision: staleWorkflowRevision
+    })), "acceptance_semantic_workflow_binding_invalid");
+    for (const name of ["IR.md", "kit-map.md", "PilotPlan.md", "relations.json", "PRD.md"]) {
+      const staleComponentSet = { ...fx.workflowRevision.components, [name]: rawSha(`stale:${name}\n`) };
+      const staleRevision = {
+        ...fx.workflowRevision,
+        hash: integrity.workflowRevisionHash(staleComponentSet),
+        components: staleComponentSet
+      };
+      expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+        workflow_contract_revision: staleRevision,
+        pilot_plan_hash: staleComponentSet["PilotPlan.md"]
+      })), "acceptance_semantic_workflow_binding_invalid");
+    }
+    const advisoryClaims = clone(fx.semanticInput.claims);
+    advisoryClaims[0].authority = "advisory";
+    advisoryClaims[0].source_refs = [{ path: "notes.md" }];
+    const advisoryInput = semantic.createCapsule({
+      request_id: fx.semanticInput.request_id,
+      root_origin: "orchestrated",
+      closure_scope: "global",
+      source_bundle: fx.semanticInput.source_bundle,
+      claims: advisoryClaims
+    });
+    const advisoryTransition = semantic.createTransition(advisoryInput, {
+      component_id: fx.transition.component_id,
+      stage_id: fx.transition.stage_id,
+      records: fx.transition.records,
+      output_claims: advisoryClaims,
+      artifact_refs: fx.transition.artifact_refs,
+      artifact_bindings: fx.transition.artifact_bindings
+    });
+    expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+      semantic_input_capsule: advisoryInput,
+      semantic_transition: advisoryTransition
+    })), "acceptance_semantic_workflow_binding_invalid");
+    for (const planRef of ["SR.md", "PilotPlan.md"]) {
+      const collisionTransition = semantic.createTransition(fx.semanticInput, {
+        component_id: fx.transition.component_id,
+        stage_id: fx.transition.stage_id,
+        records: fx.transition.records,
+        output_claims: fx.semanticInput.claims,
+        artifact_refs: [planRef],
+        artifact_bindings: [{ path: planRef, sha256: `sha256:${fx.planningReady["plan-digest"]}` }]
+      });
+      const collisionRequest = { ...fx.planningValidationRequest, plan_ref: planRef };
+      const collisionResult = {
+        ...fx.planningValidationResult,
+        request_digest: milestonePlan.planningValidationRequestDigest(collisionRequest)
+      };
+      expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+        semantic_transition: collisionTransition,
+        planning_validation_request: collisionRequest,
+        planning_validation_result: collisionResult
+      })), "acceptance_semantic_plan_binding_invalid");
+    }
+    const conflictingArtifactTransition = semantic.createTransition(fx.semanticInput, {
+      component_id: fx.transition.component_id,
+      stage_id: fx.transition.stage_id,
+      records: fx.transition.records,
+      output_claims: fx.semanticInput.claims,
+      artifact_refs: [...fx.transition.artifact_refs, "IR.md"],
+      artifact_bindings: [
+        ...fx.transition.artifact_bindings,
+        { path: "IR.md", sha256: `sha256:${rawSha("changed IR output\n")}` }
+      ]
+    });
+    expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+      semantic_transition: conflictingArtifactTransition
+    })), "acceptance_semantic_workflow_binding_invalid");
+    const reformattedPlan = JSON.stringify(fx.plan, null, 2);
+    const reformattedDigest = milestonePlan.digestMilestonePlan(reformattedPlan);
+    const reformattedReady = { ...fx.planningReady, "plan-digest": reformattedDigest };
+    const reformattedRequest = { ...fx.planningValidationRequest, "plan-digest": reformattedDigest };
+    const reformattedResult = {
+      ...fx.planningValidationResult,
+      "plan-digest": reformattedDigest,
+      request_digest: milestonePlan.planningValidationRequestDigest(reformattedRequest)
+    };
+    expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+      planning_ready: reformattedReady,
+      planning_validation_request: reformattedRequest,
+      planning_validation_result: reformattedResult,
+      milestone_plan_json: reformattedPlan
+    })), "acceptance_semantic_plan_binding_invalid");
+    const deferredClaims = clone(fx.semanticInput.claims);
+    deferredClaims[0].status = "deferred";
+    const deferredInput = semantic.createCapsule({
+      request_id: fx.semanticInput.request_id,
+      root_origin: "orchestrated",
+      closure_scope: "global",
+      source_bundle: fx.semanticInput.source_bundle,
+      claims: deferredClaims
+    });
+    const deferredTransition = semantic.createTransition(deferredInput, {
+      component_id: fx.transition.component_id,
+      stage_id: fx.transition.stage_id,
+      records: fx.transition.records,
+      output_claims: deferredClaims,
+      artifact_refs: fx.transition.artifact_refs,
+      artifact_bindings: fx.transition.artifact_bindings
+    });
+    const deferredResult = semantic.verifyTransition(deferredInput, deferredTransition);
+    assert.strictEqual(deferredResult.report.semantic_closure, "partial");
+    assert.strictEqual(deferredResult.report.release_status, "blocked");
+    expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+      semantic_input_capsule: deferredInput,
+      semantic_transition: deferredTransition
+    })), "acceptance_semantic_certificate_invalid");
+    for (const status of ["rejected", "not_applicable"]) {
+      const terminalClaims = clone(fx.semanticInput.claims);
+      terminalClaims[0].status = status;
+      const terminalInput = semantic.createCapsule({
+        request_id: fx.semanticInput.request_id,
+        root_origin: "orchestrated",
+        closure_scope: "global",
+        source_bundle: fx.semanticInput.source_bundle,
+        claims: terminalClaims
+      });
+      const terminalTransition = semantic.createTransition(terminalInput, {
+        component_id: fx.transition.component_id,
+        stage_id: fx.transition.stage_id,
+        records: fx.transition.records.filter(record => record.input_claim_id !== terminalClaims[0].claim_id),
+        output_claims: terminalClaims.filter(claim => claim.claim_id !== terminalClaims[0].claim_id),
+        artifact_refs: fx.transition.artifact_refs,
+        artifact_bindings: fx.transition.artifact_bindings
+      });
+      const terminalReport = semantic.verifyTransition(terminalInput, terminalTransition);
+      assert.strictEqual(terminalReport.ok, true);
+      assert.strictEqual(terminalReport.report.semantic_closure, "full");
+      expectCode(() => verification.createAcceptanceManifest(acceptanceInput({
+        semantic_input_capsule: terminalInput,
+        semantic_transition: terminalTransition
+      })), "acceptance_semantic_certificate_invalid");
+    }
+    const staleContractRevision = integrity.sealed({
+      ...clone(first),
+      workflow_contract_revision: staleWorkflowRevision
+    }, "contract_hash");
+    assert(verification.diagnosticsForClaimContract(staleContractRevision).includes("claim_contract_workflow_binding_mismatch"));
     const omitted = fx.expectedClaims.slice(0, 2);
     expectCode(() => verification.createAcceptanceManifest({
-      semantic_input_capsule: fx.semanticInput, semantic_transition: fx.transition, planning_ready: fx.planningReady,
+      semantic_input_capsule: fx.semanticInput, semantic_transition: fx.transition, workflow_contract_revision: fx.workflowRevision, planning_ready: fx.planningReady,
       planning_validation_request: fx.planningValidationRequest, planning_validation_result: fx.planningValidationResult,
       planning_context: "initial", milestone_plan_json: fx.planJson, pilot_plan_hash: fx.workflowRevision.components["PilotPlan.md"], expected_claims: omitted
     }), "acceptance_completeness_mismatch");
-    const alteredPlan = JSON.stringify(fx.plan, null, 2);
+    const alteredPlan = reformattedPlan;
     expectCode(() => verification.createAcceptanceManifest({
-      semantic_input_capsule: fx.semanticInput, semantic_transition: fx.transition, planning_ready: fx.planningReady,
+      semantic_input_capsule: fx.semanticInput, semantic_transition: fx.transition, workflow_contract_revision: fx.workflowRevision, planning_ready: fx.planningReady,
       planning_validation_request: fx.planningValidationRequest, planning_validation_result: fx.planningValidationResult,
       planning_context: "initial", milestone_plan_json: alteredPlan, pilot_plan_hash: fx.workflowRevision.components["PilotPlan.md"], expected_claims: fx.expectedClaims
     }), "acceptance_planning_binding_mismatch");
@@ -465,7 +646,7 @@ function testAcceptanceCompletenessAndDeterminism() {
     const mergedProjection = clone(fx.expectedClaims);
     mergedProjection[0].semantic_claim_ids = ["SOURCE-A", "SOURCE-C"];
     expectCode(() => verification.createAcceptanceManifest({
-      semantic_input_capsule: fx.semanticInput, semantic_transition: fx.transition, planning_ready: fx.planningReady,
+      semantic_input_capsule: fx.semanticInput, semantic_transition: fx.transition, workflow_contract_revision: fx.workflowRevision, planning_ready: fx.planningReady,
       planning_validation_request: fx.planningValidationRequest, planning_validation_result: fx.planningValidationResult,
       planning_context: "initial", milestone_plan_json: fx.planJson, pilot_plan_hash: fx.workflowRevision.components["PilotPlan.md"], expected_claims: mergedProjection
     }), "acceptance_projection_unsupported");

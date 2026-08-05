@@ -6,14 +6,15 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "schema_revision", "protocol_version", "protocol_fingerprint",
-    "root_origin", "closure_scope", "source_bundle", "claims", "decisions",
+    "request_id", "root_origin", "closure_scope", "source_bundle", "claims", "decisions",
     "discrepancies", "history", "policy", "required_capabilities", "semantic_head"
   ],
   "properties": {
     "schema_version": { "const": "veripilot.semantic_capsule.v1" },
     "schema_revision": { "const": 1 },
-    "protocol_version": { "const": "1.0.0" },
+    "protocol_version": { "const": "1.1.0" },
     "protocol_fingerprint": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+    "request_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
     "root_origin": { "enum": ["orchestrated", "standalone_bootstrap", "imported"] },
     "closure_scope": { "enum": ["global", "local", "partial"] },
     "source_bundle": {
@@ -79,6 +80,16 @@
     "semantic_head": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" }
   },
   "allOf": [
+    {
+      "if": {
+        "properties": { "closure_scope": { "const": "global" } },
+        "required": ["closure_scope"]
+      },
+      "then": {
+        "properties": { "root_origin": { "const": "orchestrated" } },
+        "required": ["root_origin"]
+      }
+    },
     {
       "if": {
         "properties": {

@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "schema_revision", "protocol_version", "protocol_fingerprint",
-    "component_id", "stage_id", "semantic_head", "transition_hash", "closure_scope",
+    "request_id", "component_id", "stage_id", "semantic_head", "transition_hash", "closure_scope",
     "integrity_status", "schema_status", "semantic_closure", "authority_status",
     "projection_status", "discrepancy_status", "evidence_status", "release_status",
     "diagnostics", "report_hash"
@@ -14,8 +14,14 @@
   "properties": {
     "schema_version": { "const": "veripilot.semantic_verification.v1" },
     "schema_revision": { "const": 1 },
-    "protocol_version": { "const": "1.0.0" },
+    "protocol_version": { "const": "1.1.0" },
     "protocol_fingerprint": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+    "request_id": {
+      "oneOf": [
+        { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+        { "type": "null" }
+      ]
+    },
     "component_id": {
       "oneOf": [
         { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },

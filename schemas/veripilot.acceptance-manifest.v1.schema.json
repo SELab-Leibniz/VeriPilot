@@ -5,7 +5,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version", "schema_revision", "semantic_input_capsule", "semantic_transition", "semantic_capsule",
+    "schema_version", "schema_revision", "request_id", "workflow_contract_revision", "semantic_input_capsule", "semantic_transition", "semantic_capsule",
     "semantic_verification", "semantic_head", "planning_ready", "planning_validation_request",
     "planning_validation_result", "planning_context", "authorized_milestones", "milestone_plan",
     "milestone_plan_bytes_base64", "milestone_plan_digest", "pilot_plan_hash", "expected_claims", "manifest_hash"
@@ -13,6 +13,8 @@
   "properties": {
     "schema_version": { "const": "veripilot.acceptance_manifest.v1" },
     "schema_revision": { "const": 1 },
+    "request_id": { "$ref": "#/$defs/id" },
+    "workflow_contract_revision": { "$ref": "#/$defs/workflowRevision" },
     "semantic_input_capsule": { "$ref": "semantic-capsule.v1.schema.json" },
     "semantic_transition": { "$ref": "semantic-transition.v1.schema.json" },
     "semantic_capsule": { "$ref": "semantic-capsule.v1.schema.json" },
@@ -35,6 +37,29 @@
     "taggedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
     "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
     "milestone": { "type": "string", "pattern": "^M[1-9][0-9]*$" },
+    "workflowRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "hash", "file_count", "components"],
+      "properties": {
+        "algorithm": { "const": "sha256-workflow-contract-v1" },
+        "hash": { "$ref": "#/$defs/rawHash" },
+        "file_count": { "const": 6 },
+        "components": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["IR.md", "SR.md", "kit-map.md", "PilotPlan.md", "relations.json", "PRD.md"],
+          "properties": {
+            "IR.md": { "$ref": "#/$defs/rawHash" },
+            "SR.md": { "$ref": "#/$defs/rawHash" },
+            "kit-map.md": { "$ref": "#/$defs/rawHash" },
+            "PilotPlan.md": { "$ref": "#/$defs/rawHash" },
+            "relations.json": { "$ref": "#/$defs/rawHash" },
+            "PRD.md": { "$ref": "#/$defs/rawHash" }
+          }
+        }
+      }
+    },
     "expectedClaim": {
       "type": "object", "additionalProperties": false,
       "required": ["claim_id", "milestone_id", "sr_id", "acceptance_id", "acceptance_goal", "semantic_claim_ids"],

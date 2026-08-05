@@ -14,6 +14,7 @@ const SOURCE_ARTIFACT = Object.freeze({
   sha256: SOURCE_HASH,
   kind: "requirements"
 });
+const IR_BINDING = Object.freeze({ path: "IR.md", sha256: SOURCE_HASH });
 
 function sourceRef(overrides = {}) {
   return {
@@ -65,6 +66,7 @@ function discrepancy(overrides = {}) {
 
 function capsule(options = {}) {
   return semantic.createCapsule({
+    request_id: "request-semantic-test",
     root_origin: "orchestrated",
     closure_scope: "global",
     source_bundle: { artifacts: [SOURCE_ARTIFACT] },
@@ -399,6 +401,7 @@ expectCapsuleError(() => capsule({
 
 // Low-authority bootstrap remains usable while retaining an explicit locator.
 const advisory = semantic.bootstrapCapsule({
+  request_id: "request-advisory-test",
   source_bundle: { artifacts: [] },
   claims: [claim("INT-advisory", {
     authority: "advisory",
@@ -407,6 +410,19 @@ const advisory = semantic.bootstrapCapsule({
 });
 assert.strictEqual(advisory.closure_scope, "local");
 assert.strictEqual(semantic.verifyCapsule(advisory).ok, true);
+expectCapsuleError(() => semantic.bootstrapCapsule({
+  request_id: "request-global-bootstrap",
+  closure_scope: "global",
+  source_bundle: { artifacts: [SOURCE_ARTIFACT] },
+  claims: [claim("INT-bootstrap-global")]
+}), "global_scope_origin_invalid");
+assert.throws(() => semantic.bootstrapCapsule({
+  request_id: "request-forged-bootstrap",
+  root_origin: "orchestrated",
+  closure_scope: "global",
+  source_bundle: { artifacts: [SOURCE_ARTIFACT] },
+  claims: [claim("INT-forged-bootstrap")]
+}), error => error && error.code === "bootstrap_root_origin_invalid");
 
 // Unknown fields fail closed at the capsule and nested object levels.
 const rootUnknown = resealCapsule(deterministicA, { smuggled_state: true });
@@ -427,12 +443,15 @@ expectCapsuleError(() => capsule({ policy: { ...semantic.DEFAULT_POLICY, forbid_
 // A complete global transition remains provisional until an identity-bound Gate
 // consumes and verifies evidence and projection artifacts.
 const globalCapsule = capsule();
+const forgedGlobalBootstrap = resealCapsule(globalCapsule, { root_origin: "standalone_bootstrap" });
+assert(codes(semantic.verifyCapsule(forgedGlobalBootstrap)).includes("global_scope_origin_invalid"));
 const preserved = semantic.createTransition(globalCapsule, {
   component_id: "semantic-test",
   stage_id: "stage-1",
   records: preservedRecords(),
   output_claims: [claim("INT-offline"), claim("INT-export")],
-  artifact_refs: ["IR.md"]
+  artifact_refs: ["IR.md"],
+  artifact_bindings: [IR_BINDING]
 });
 const closureReport = semantic.verifyTransition(globalCapsule, preserved, {
   evidence_status: "proven",
@@ -477,6 +496,24 @@ const nullDetailResult = semantic.verifyVerificationReport(nullDetailReport);
 expectCanonicalFailure(nullDetailResult);
 assert(codes(nullDetailResult).includes("verification_diagnostic_detail_invalid"));
 assert.strictEqual(semantic.verifyTransition(globalCapsule, preserved).report.release_status, "provisional");
+const deferredInputCapsule = capsule({
+  claims: [claim("INT-offline", { status: "deferred" }), claim("INT-export")]
+});
+const preservedDeferred = semantic.createTransition(deferredInputCapsule, {
+  component_id: "semantic-test",
+  stage_id: "stage-1",
+  records: preservedRecords(),
+  output_claims: [claim("INT-offline", { status: "deferred" }), claim("INT-export")],
+  artifact_refs: ["IR.md"],
+  artifact_bindings: [IR_BINDING]
+});
+const preservedDeferredResult = semantic.verifyTransition(deferredInputCapsule, preservedDeferred);
+assert.strictEqual(preservedDeferredResult.ok, true);
+assert.strictEqual(preservedDeferredResult.report.semantic_closure, "partial");
+assert.strictEqual(preservedDeferredResult.report.release_status, "blocked");
+assert(codes(semantic.verifyTransition(globalCapsule, resealTransition(preserved, {
+  request_id: "request-other"
+}))).includes("transition_request_mismatch"));
 
 // Transition hashing is deterministic across set-like input order.
 const preservedReordered = semantic.createTransition(globalCapsule, {
@@ -484,7 +521,8 @@ const preservedReordered = semantic.createTransition(globalCapsule, {
   stage_id: "stage-1",
   records: [...preservedRecords()].reverse(),
   output_claims: [claim("INT-export"), claim("INT-offline")],
-  artifact_refs: ["IR.md"]
+  artifact_refs: ["IR.md"],
+  artifact_bindings: [IR_BINDING]
 });
 assert.strictEqual(preserved.transition_hash, preservedReordered.transition_hash);
 
@@ -496,7 +534,8 @@ const whitespaceTransition = semantic.createTransition(globalCapsule, {
     rationale: `  ${item.rationale.replace(/ /g, "   ")}  `
   })),
   output_claims: [claim("INT-offline"), claim("INT-export")],
-  artifact_refs: ["IR.md"]
+  artifact_refs: ["IR.md"],
+  artifact_bindings: [IR_BINDING]
 });
 assert.strictEqual(preserved.transition_hash, whitespaceTransition.transition_hash);
 
@@ -519,9 +558,15 @@ const richTransition = semantic.createTransition(globalCapsule, {
     discrepancy(),
     discrepancy({ discrepancy_id: "DISC-export", claim_ids: ["INT-export"] })
   ],
-  artifact_refs: ["SR.md", "IR.md"]
+  artifact_refs: ["SR.md", "IR.md", "artifacts/basis-a.json", "artifacts/basis-b.json"],
+  artifact_bindings: [
+    { path: "SR.md", sha256: semantic.sha("sr-binding") },
+    IR_BINDING,
+    { path: "artifacts/basis-a.json", sha256: semantic.sha("basis-a") },
+    { path: "artifacts/basis-b.json", sha256: semantic.sha("basis-b") }
+  ]
 });
-for (const field of ["records", "output_claims", "decisions", "discrepancies", "artifact_refs"]) {
+for (const field of ["records", "output_claims", "decisions", "discrepancies", "artifact_refs", "artifact_bindings"]) {
   expectCanonicalFailure(semantic.verifyTransition(globalCapsule, resealTransition(richTransition, {
     [field]: [...richTransition[field]].reverse()
   })));
@@ -555,7 +600,8 @@ const optionalRecordAliases = semantic.createTransition(globalCapsule, {
     artifact_refs: []
   })),
   output_claims: [claim("INT-offline"), claim("INT-export")],
-  artifact_refs: ["IR.md"]
+  artifact_refs: ["IR.md"],
+  artifact_bindings: [IR_BINDING]
 });
 assert.strictEqual(optionalRecordAliases.transition_hash, preserved.transition_hash);
 for (const item of optionalRecordAliases.records) {
@@ -576,6 +622,40 @@ for (const invalidRef of ["./IR.md", "artifacts\\basis.json", "../IR.md"]) {
       : item)
   });
   assert(codes(semantic.verifyTransition(globalCapsule, invalidRecordRef)).includes("artifact_ref_invalid"), invalidRef);
+}
+const unboundRecordArtifact = resealTransition(preserved, {
+  records: preserved.records.map((item, index) => index === 0
+    ? { ...item, artifact_refs: ["artifacts/unbound-record.json"] }
+    : item)
+});
+assert(codes(semantic.verifyTransition(globalCapsule, unboundRecordArtifact)).includes("artifact_ref_unbound"));
+assert(codes(semantic.verifyTransition(globalCapsule, resealTransition(preserved, {
+  artifact_bindings: [{ path: "SR.md", sha256: semantic.sha("unlisted-binding") }]
+}))).includes("artifact_binding_ref_missing"));
+assert(codes(semantic.verifyTransition(globalCapsule, resealTransition(preserved, {
+  artifact_bindings: []
+}))).includes("artifact_binding_missing"));
+assert(codes(semantic.verifyTransition(globalCapsule, resealTransition(preserved, {
+  artifact_bindings: [{ path: "IR.md", sha256: "not-a-hash" }]
+}))).includes("reference_hash_invalid"));
+for (const locator of [
+  { artifact_id: "IR.md", sha256: semantic.sha("artifact-id-binding") },
+  { uri: "https://example.invalid/IR.md", sha256: semantic.sha("uri-binding") }
+]) {
+  assert(codes(semantic.verifyTransition(globalCapsule, resealTransition(preserved, {
+    artifact_bindings: [locator]
+  }))).includes("artifact_binding_path_invalid"));
+}
+for (const metadata of [
+  { kind: "plan" },
+  { revision: "revision-1" },
+  { locator: "workspace" }
+]) {
+  const result = semantic.verifyTransition(globalCapsule, resealTransition(preserved, {
+    artifact_bindings: [{ ...IR_BINDING, ...metadata }]
+  }));
+  assert.strictEqual(result.ok, false);
+  assert(codes(result).includes("unknown_field"));
 }
 
 const applied = semantic.applyTransition(globalCapsule, preserved);
@@ -830,6 +910,13 @@ expectCanonicalFailure(semantic.verifyTransition(advisory, resealTransition(advi
     artifact_refs: []
   }))
 })));
+const unboundCreatedArtifactRef = resealTransition(advisoryCreatedBase, {
+  created_records: advisoryCreatedBase.created_records.map(item => ({
+    ...item,
+    artifact_refs: ["artifacts/derived.json"]
+  }))
+});
+assert(codes(semantic.verifyTransition(advisory, unboundCreatedArtifactRef)).includes("artifact_ref_unbound"));
 const invalidCreatedArtifactRef = resealTransition(advisoryCreatedBase, {
   created_records: advisoryCreatedBase.created_records.map(item => ({
     ...item,
@@ -1044,6 +1131,7 @@ const arrayHashReport = semantic.seal({
 assert(codes(semantic.verifyVerificationReport(arrayHashReport)).includes("verification_binding_invalid"));
 const unboundProvisionalReport = semantic.seal({
   ...closureReport.report,
+  request_id: null,
   component_id: null,
   stage_id: null,
   semantic_head: null,
@@ -1118,6 +1206,8 @@ for (const name of [
   if (schema.type === "object") assert.strictEqual(schema.additionalProperties, false, `${name} root must be strict`);
 }
 const semanticCommonSchema = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "schemas", "semantic-common.v1.schema.json"), "utf8"));
+const semanticCapsuleSchema = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "schemas", "semantic-capsule.v1.schema.json"), "utf8"));
+const semanticTransitionSchema = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "schemas", "semantic-transition.v1.schema.json"), "utf8"));
 assert.strictEqual(semanticCommonSchema.$defs.sourceArtifact.additionalProperties, false);
 assert.strictEqual(Object.prototype.hasOwnProperty.call(semanticCommonSchema.$defs.sourceArtifact.properties, "locator"), false);
 assert.strictEqual(Array.isArray(semanticCommonSchema.$defs.reference.oneOf), true);
@@ -1126,6 +1216,15 @@ assert.strictEqual(semanticCommonSchema.$defs.claim.properties.conditions.minIte
 assert.strictEqual(semanticCommonSchema.$defs.decision.properties.decided_at.pattern.includes("?:"), false);
 assert.strictEqual(semanticCommonSchema.$defs.transitionRecord.properties.artifact_refs.items.$ref, "#/$defs/safeRelativePath");
 assert.strictEqual(semanticCommonSchema.$defs.createdRecord.properties.artifact_refs.items.$ref, "#/$defs/safeRelativePath");
+assert.strictEqual(semanticCapsuleSchema.properties.request_id.$ref, "semantic-common.v1.schema.json#/$defs/safeId");
+assert(semanticCapsuleSchema.allOf.some(rule => rule.if && rule.if.properties && rule.if.properties.closure_scope
+  && rule.then && rule.then.properties && rule.then.properties.root_origin.const === "orchestrated"));
+const artifactBindingSchema = semanticTransitionSchema.properties.artifact_bindings.items;
+assert.strictEqual(artifactBindingSchema.additionalProperties, false);
+assert.deepStrictEqual(artifactBindingSchema.required, ["path", "sha256"]);
+assert.deepStrictEqual(Object.keys(artifactBindingSchema.properties).sort(), ["path", "sha256"]);
+assert.strictEqual(artifactBindingSchema.properties.path.$ref, "semantic-common.v1.schema.json#/$defs/safeRelativePath");
+assert.strictEqual(artifactBindingSchema.properties.sha256.$ref, "semantic-common.v1.schema.json#/$defs/taggedSha256");
 assert.strictEqual(semanticCommonSchema.$defs.diagnosticDetail.oneOf.some(item => item.type === "null"), false);
 const semanticPath = new RegExp(semanticCommonSchema.$defs.safeRelativePath.pattern, "u");
 assert.strictEqual(semanticPath.test("input/request.md"), true);
