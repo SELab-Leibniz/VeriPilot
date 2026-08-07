@@ -123,8 +123,42 @@ function testLegacyV1ApprovalStaysValidButUnverified() {
   console.log("PASS testLegacyV1ApprovalStaysValidButUnverified");
 }
 
+function writePrd(dir, srs) {
+  fs.writeFileSync(path.join(dir, "PRD.md"), [
+    "# PRD", "",
+    ...srs.map(sr => `- ${sr}: implemented in entry module`),
+    "", "## 验收清单", ...srs.map(sr => `- ${sr}: on-device check`), ""
+  ].join("\n"));
+}
+
+function testStateRunFlagsBindingDriftAndReapprovalClears() {
+  const dir = tempDir("plan-binding-state");
+  writeApprovableFixture(dir);
+  assert.strictEqual(approve(dir).status, 0);
+  writePrd(dir, ["SR-1", "SR-2"]);
+  const clean = run(["lib/pilot-check.js", dir, "--state", "--write"]);
+  assert.strictEqual(clean.status, 0, `pre-drift state run must pass: ${clean.stdout}`);
+  fs.appendFileSync(path.join(dir, "SR.md"), "## SR-3 delete todo item\n");
+  const drifted = run(["lib/pilot-check.js", dir, "--state", "--write"]);
+  assert.strictEqual(drifted.status, 1, `binding drift must fail the state check: ${drifted.stdout}`);
+  assert.ok(/binding matches SR\.md and relations\.json/.test(drifted.stdout), drifted.stdout);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, "pilot-state.json"), "utf8"));
+  assert.strictEqual(state.plan_drift, true);
+  assert.strictEqual(state.last_blocker.type, "plan_binding_drift");
+
+  // SR-3 is unplanned, so re-approval first requires the plan to cover it — extend plan and PRD, then approve.
+  fs.appendFileSync(path.join(dir, "PilotPlan.md"),
+    "### M3: todo delete\n- 包含 SR: SR-3\n- 依赖: M1\n- 优先级: low\n- 验收摘要: delete works\n");
+  writePrd(dir, ["SR-1", "SR-2", "SR-3"]);
+  assert.strictEqual(approve(dir).status, 0, "re-approval after drift must succeed");
+  const recovered = run(["lib/pilot-check.js", dir, "--state", "--write"]);
+  assert.strictEqual(recovered.status, 0, recovered.stdout);
+  console.log("PASS testStateRunFlagsBindingDriftAndReapprovalClears");
+}
+
 testComputeBindingHashesAndNulls();
 testApproveWritesV2AndProof();
 testInspectRejectsSrAndRelationsDrift();
 testLegacyV1ApprovalStaysValidButUnverified();
-console.log("plan-binding-test: 4 PASS");
+testStateRunFlagsBindingDriftAndReapprovalClears();
+console.log("plan-binding-test: 5 PASS");
