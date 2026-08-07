@@ -10,6 +10,7 @@ const jsTests = [
   "tests/pilot-protocol-integration-test.js",
   "tests/path-command-safety-test.js",
   "tests/approval-review-test.js",
+  "tests/plan-binding-test.js",
   "tests/qa-state-integrity-test.js",
   "tests/binary-evidence-test.js",
   "tests/capability-integrity-test.js",
