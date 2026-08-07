@@ -231,6 +231,29 @@ function testUnresolvedConflictBlocksBuildReadiness() {
   console.log("PASS testUnresolvedConflictBlocksBuildReadiness");
 }
 
+function testIrIntegrityAcceptsNumberedChapterHeadings() {
+  const irIntegrity = require("../lib/ir-integrity.js");
+  const numbered = [
+    "# Demo Feature IR", "",
+    "## 1. Product Overview", "A real overview.",
+    "## 2. User Roles", "One local user.",
+    "## 3. Functional Requirements", "Behavior list.",
+    "## 4. Information Architecture", "One page.",
+    "## 5. Data and Interfaces", "Local data.",
+    "## 6. Permission Matrix", "None needed.",
+    "## 7. External Configuration", "None.",
+    "## 8. Non-Functional Requirements", "Fast.",
+    "## 9. Acceptance Criteria", "Observable results.",
+    "## 10. Technical Notes", "MVVM.",
+    "## 11. Change Log", "Initial.", ""
+  ].join("\n");
+  const result = irIntegrity.validateIr(numbered);
+  assert.strictEqual(result.ok, true,
+    `numbered chapter headings must validate like plain ones: missing=${result.missing.join(", ")}`);
+  console.log("PASS testIrIntegrityAcceptsNumberedChapterHeadings");
+}
+
+testIrIntegrityAcceptsNumberedChapterHeadings();
 testComputeBindingHashesAndNulls();
 testApproveWritesV2AndProof();
 testInspectRejectsSrAndRelationsDrift();
@@ -238,4 +261,4 @@ testLegacyV1ApprovalStaysValidButUnverified();
 testStateRunFlagsBindingDriftAndReapprovalClears();
 testTodoDemoEndToEnd();
 testUnresolvedConflictBlocksBuildReadiness();
-console.log("plan-binding-test: 7 PASS");
+console.log("plan-binding-test: 8 PASS");
