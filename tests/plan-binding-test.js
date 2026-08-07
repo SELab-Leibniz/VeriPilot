@@ -27,5 +27,104 @@ function testComputeBindingHashesAndNulls() {
   console.log("PASS testComputeBindingHashesAndNulls");
 }
 
+const { spawnSync } = require("child_process");
+const root = path.resolve(__dirname, "..");
+function run(args) { return spawnSync(process.execPath, args, { cwd: root, encoding: "utf8" }); }
+
+function writeApprovableFixture(dir) {
+  fs.writeFileSync(path.join(dir, "SR.md"), "## SR-1 add todo item\n## SR-2 list persists after restart\n");
+  fs.writeFileSync(path.join(dir, "PilotPlan.md"), [
+    "# PilotPlan", "", "### M1: todo list basics",
+    "- 包含 SR: SR-1", "- 依赖: 无", "- 优先级: high", "- 验收摘要: add works", "",
+    "### M2: todo persistence",
+    "- 包含 SR: SR-2", "- 依赖: M1", "- 优先级: high", "- 验收摘要: restart keeps items", ""
+  ].join("\n"));
+}
+
+function approve(dir) {
+  const req = path.basename(dir);
+  return run(["lib/pilot-check.js", dir, "--approve-plan",
+    "--approval-command", `/veripilot:pilot approve ${req}`]);
+}
+
+function testApproveWritesV2AndProof() {
+  const dir = tempDir("plan-binding-v2");
+  writeApprovableFixture(dir);
+  const result = approve(dir);
+  assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, "pilot-state.json"), "utf8"));
+  const binding = planBinding.computeBinding(dir);
+  assert.strictEqual(state.plan_approval.schema_version, "veripilot.plan_approval.v2");
+  assert.strictEqual(state.plan_approval.plan_hash, binding.plan_hash);
+  assert.strictEqual(state.plan_approval.sr_hash, binding.sr_hash);
+  assert.strictEqual(state.plan_approval.relations_hash, binding.relations_hash);
+  const proof = fs.readFileSync(path.join(dir, "artifacts", "gate-plan-human-confirmation.md"), "utf8");
+  assert.ok(proof.includes(`SR Hash: ${binding.sr_hash}`), "proof must carry SR hash");
+  assert.ok(proof.includes(`Relations Hash: ${binding.relations_hash === null ? "none" : binding.relations_hash}`),
+    "proof must carry relations hash or none");
+  console.log("PASS testApproveWritesV2AndProof");
+}
+
+const approvalIntegrity = require("../lib/approval-integrity.js");
+
+function testInspectRejectsSrAndRelationsDrift() {
+  const dir = tempDir("plan-binding-drift");
+  writeApprovableFixture(dir);
+  assert.strictEqual(approve(dir).status, 0);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, "pilot-state.json"), "utf8"));
+  const planHash = planBinding.computeBinding(dir).plan_hash;
+  let inspect = approvalIntegrity.inspectPlanApproval(dir, state, planHash);
+  assert.strictEqual(inspect.ok, true, inspect.reason);
+  assert.strictEqual(inspect.joint_binding, "verified");
+
+  fs.appendFileSync(path.join(dir, "SR.md"), "## SR-3 delete todo item\n");
+  inspect = approvalIntegrity.inspectPlanApproval(dir, state, planHash);
+  assert.strictEqual(inspect.ok, false, "SR.md drift must invalidate approval");
+  assert.ok(/SR\.md/.test(inspect.reason), `reason names SR.md: ${inspect.reason}`);
+
+  const dir2 = tempDir("plan-binding-rel");
+  writeApprovableFixture(dir2);
+  assert.strictEqual(approve(dir2).status, 0);
+  const state2 = JSON.parse(fs.readFileSync(path.join(dir2, "pilot-state.json"), "utf8"));
+  const planHash2 = planBinding.computeBinding(dir2).plan_hash;
+  fs.writeFileSync(path.join(dir2, "relations.json"), JSON.stringify({
+    schema: "veripilot.relations.v1", nodes: [], edges: []
+  }));
+  const inspect2 = approvalIntegrity.inspectPlanApproval(dir2, state2, planHash2);
+  assert.strictEqual(inspect2.ok, false, "relations.json appearing after approval is drift");
+  assert.ok(/relations\.json/.test(inspect2.reason), `reason names relations.json: ${inspect2.reason}`);
+  console.log("PASS testInspectRejectsSrAndRelationsDrift");
+}
+
+function testLegacyV1ApprovalStaysValidButUnverified() {
+  const dir = tempDir("plan-binding-legacy");
+  writeApprovableFixture(dir);
+  assert.strictEqual(approve(dir).status, 0);
+  const statePath = path.join(dir, "pilot-state.json");
+  const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
+  // Downgrade to a legacy v1 record + matching v1 proof (as an existing workspace would have).
+  state.plan_approval = {
+    schema_version: "veripilot.plan_approval.v1",
+    plan_hash: state.plan_approval.plan_hash,
+    mode: "human",
+    approved_at: state.plan_approval.approved_at,
+    approved_by: "user",
+    approval_command: state.plan_approval.approval_command,
+    auto_run_id: null
+  };
+  fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
+  const proofPath = path.join(dir, "artifacts", "gate-plan-human-confirmation.md");
+  const proof = fs.readFileSync(proofPath, "utf8").split(/\r?\n/)
+    .filter(line => !/^(SR Hash|Relations Hash):/.test(line)).join("\n");
+  fs.writeFileSync(proofPath, proof);
+  const inspect = approvalIntegrity.inspectPlanApproval(dir, state, state.plan_approval.plan_hash);
+  assert.strictEqual(inspect.ok, true, inspect.reason);
+  assert.strictEqual(inspect.joint_binding, "unverified");
+  console.log("PASS testLegacyV1ApprovalStaysValidButUnverified");
+}
+
 testComputeBindingHashesAndNulls();
-console.log("plan-binding-test: 1 PASS");
+testApproveWritesV2AndProof();
+testInspectRejectsSrAndRelationsDrift();
+testLegacyV1ApprovalStaysValidButUnverified();
+console.log("plan-binding-test: 4 PASS");
