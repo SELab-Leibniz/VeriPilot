@@ -233,6 +233,7 @@ const adapter = require(${JSON.stringify(adapterPath)});
 const d = adapter.detect({
   platform: "darwin",
   env: {
+    HOME: ${JSON.stringify(root)},
     DEVECOCLI: ${JSON.stringify(fakeCli)},
     DEVECO_STUDIO_HOME: ${JSON.stringify(fixture.app)},
     PATH: ""
@@ -270,6 +271,7 @@ const adapter = require(${JSON.stringify(adapterPath)});
 const d = adapter.detect({
   platform: "darwin",
   env: {
+    HOME: ${JSON.stringify(root)},
     DEVECOCLI: ${JSON.stringify(fakeCli)},
     VERIPILOT_DEVECO_STUDIO_PATHS: ${JSON.stringify(fixture.app)},
     CLAUDE_PROJECT_DIR: ${JSON.stringify(unrelatedProject)},
@@ -498,6 +500,7 @@ function testPreflightFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails() {
     encoding: "utf8",
     env: {
       ...process.env,
+      HOME: root,
       DEVECOCLI: fakeCli,
       DEVECO_STUDIO_HOME: fixture.app,
       PATH: ""
@@ -525,6 +528,7 @@ function testEmulatorListFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails()
     encoding: "utf8",
     env: {
       ...process.env,
+      HOME: root,
       DEVECOCLI: fakeCli,
       DEVECO_STUDIO_HOME: fixture.app,
       PATH: ""
@@ -553,8 +557,32 @@ const tests = [
   testHdcReceiveRejectsOversizedArtifactsBeforeClaimingOrReading,
   testWindowsBatchArgumentsRejectCmdExpansion,
   testPreflightFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails,
-  testEmulatorListFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails
+  testEmulatorListFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails,
+  testDefaultCliHomesFindUserLocalCommandLineTools
 ];
+
+function testDefaultCliHomesFindUserLocalCommandLineTools() {
+  const root = tempDir("vp-deveco-clihome");
+  const cliHome = path.join(root, "Documents", "command-line-tools");
+  writeFile(path.join(cliHome, "version.txt"), "Command Line Tools 5.0\n");
+  const result = runNodeScript(`
+const adapter = require(${JSON.stringify(adapterPath)});
+const options = { platform: "darwin", env: {
+  HOME: ${JSON.stringify(root)},
+  HARMONY_CLI_HOME: "",
+  HARMONY_COMMAND_LINE_TOOLS: "",
+  DEVECO_COMMAND_LINE_TOOLS: "",
+  VERIPILOT_DEVECO_CLI_HOME_PATHS: ""
+} };
+console.log(JSON.stringify({
+  defaults: adapter.defaultCliHomes(options),
+  resolved: adapter.resolveCliHome(options)
+}));
+`);
+  const out = parseJsonOutput(result);
+  assert.ok(out.defaults.includes(cliHome), `darwin defaults must include user-local tools: ${JSON.stringify(out.defaults)}`);
+  assert.strictEqual(out.resolved, cliHome);
+}
 
 for (const test of tests) {
   test();

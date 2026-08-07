@@ -14,162 +14,430 @@
     },
     {
       "path_hint": "${env.APPDATA}/npm",
-      "expects": ["devecocli.cmd"]
+      "expects": [
+        "devecocli.cmd"
+      ]
     },
     {
       "path_hint": "${env.APPDATA}/npm/node_modules/@deveco/deveco-cli",
-      "expects": ["dist/cli.js"]
+      "expects": [
+        "dist/cli.js"
+      ]
     },
     {
       "path_hint": "/usr/local/bin",
-      "expects": ["devecocli"]
+      "expects": [
+        "devecocli"
+      ]
     },
     {
       "path_hint": "/opt/homebrew/bin",
-      "expects": ["devecocli"]
+      "expects": [
+        "devecocli"
+      ]
     },
     {
       "path_hint": "${env.HOME}/.npm-global/bin",
-      "expects": ["devecocli"]
+      "expects": [
+        "devecocli"
+      ]
     },
     {
       "path_hint": "C:/Program Files/Huawei/command-line-tools",
-      "expects": ["version.txt", "sdk/default/openharmony/toolchains/hdc.exe"]
+      "expects": [
+        "version.txt",
+        "sdk/default/openharmony/toolchains/hdc.exe"
+      ]
+    },
+    {
+      "path_hint": "${env.HOME}/Documents/command-line-tools",
+      "expects": [
+        "version.txt"
+      ]
     }
   ],
   "commands": {
     "doctor": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "doctor"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "doctor"
+      ],
       "output_schema": "veripilot.adapter_doctor.v1"
     },
     "preflight": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "preflight", "--project", "${project}", "--artifacts", "${artifacts}"],
-      "side_effects": ["read_project", "device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "preflight",
+        "--project",
+        "${project}",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "read_project",
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "create": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "create", "--project", "${project}", "--artifacts", "${artifacts}"],
-      "side_effects": ["write_project", "write_artifacts"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "create",
+        "--project",
+        "${project}",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "write_project",
+        "write_artifacts"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "build": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "build", "--project", "${project}", "--artifacts", "${artifacts}"],
-      "side_effects": ["read_project", "write_project_build_cache", "write_artifacts"],
-      "evidence": ["build_log", "hap_artifact"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "build",
+        "--project",
+        "${project}",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "read_project",
+        "write_project_build_cache",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "build_log",
+        "hap_artifact"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "clean": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "clean", "--project", "${project}", "--artifacts", "${artifacts}"],
-      "side_effects": ["read_project", "write_project_build_cache", "write_artifacts"],
-      "evidence": ["build_log"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "clean",
+        "--project",
+        "${project}",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "read_project",
+        "write_project_build_cache",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "build_log"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "run": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "run", "--project", "${project}", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_project_build_cache", "write_artifacts"],
-      "evidence": ["build_log", "verify_output", "test_results"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "run",
+        "--project",
+        "${project}",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_project_build_cache",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "build_log",
+        "verify_output",
+        "test_results"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "device-list": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "device-list"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "device-list"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "hdc-targets": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "hdc-targets", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "hdc-targets",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "emulator-list": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "emulator-list"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "emulator-list"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "emulator-start": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "emulator-start", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "emulator-start",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "emulator-stop": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "emulator-stop", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "emulator-stop",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "log": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "log", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "log",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "docs-catalog": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "docs-catalog", "--artifacts", "${artifacts}"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "docs-catalog",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "docs-search": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "docs-search", "--artifacts", "${artifacts}"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "docs-search",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "docs-read": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "docs-read", "--artifacts", "${artifacts}"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "docs-read",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "screenshot": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "screenshot", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["app_screenshot"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "screenshot",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "app_screenshot"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "dump-layout": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "dump-layout", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "dump-layout",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "click": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "click", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "click",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "click-by-layout": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "click-by-layout", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "click-by-layout",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "swipe": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "swipe", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "swipe",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "input-text": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "input-text", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "input-text",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "key-event": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "key-event", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "key-event",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "unlock": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "unlock", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "unlock",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     },
     "aa-start": {
-      "argv": ["node", "${capability_dir}/bin/deveco-cli-adapter.js", "aa-start", "--artifacts", "${artifacts}"],
-      "side_effects": ["device_io", "write_artifacts"],
-      "evidence": ["verify_output"],
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "aa-start",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
       "output_schema": "veripilot.adapter_result.v1"
     }
   }

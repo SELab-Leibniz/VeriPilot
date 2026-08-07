@@ -233,7 +233,9 @@ function firstExisting(paths, kind = "file") {
   return null;
 }
 function defaultCliHomes(options = {}) {
-  return platformFor(options) === "win32" ? [DEFAULT_WINDOWS_CLI_HOME] : [];
+  if (platformFor(options) === "win32") return [DEFAULT_WINDOWS_CLI_HOME];
+  const home = envFor(options).HOME || "";
+  return home ? [path.join(home, "Documents", "command-line-tools")] : [];
 }
 function resolveCliHome(options = {}) {
   const env = envFor(options);
