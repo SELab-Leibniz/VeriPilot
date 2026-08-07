@@ -1,0 +1,13 @@
+{
+  "schema_version": "veripilot.granularity_choice.v1",
+  "generated_at": "2026-08-07T06:23:39.905Z",
+  "mode": "user",
+  "selected": "coarse",
+  "recommended": "coarse",
+  "source": "explicit_user_selection",
+  "reason": "single page + shared view model; both SRs verified together on device",
+  "confirmed_by": "user",
+  "auto_run_id": null,
+  "sr_hash": "12fa49c0a3d61cdd",
+  "plan_hash": "c71fc4bc7a32652a"
+}

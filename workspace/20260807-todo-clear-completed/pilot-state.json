@@ -1,0 +1,638 @@
+{
+  "flow": "pilot-v1",
+  "machine_reviews": {
+    "plan_loop": {
+      "schema_version": "veripilot.machine_review.v1",
+      "loop": "plan_loop",
+      "run_id": "vpr-plan-loop-20260807-062339985Z",
+      "trigger": "initial",
+      "status": "approved",
+      "started_at": "2026-08-07T06:23:39.985Z",
+      "completed_at": "2026-08-07T06:28:44.748Z",
+      "limit": 3,
+      "current_iteration": 1,
+      "artifact_hash": "cade049e4a04b84e",
+      "artifact_files": [
+        "SR.md",
+        "PilotPlan.md",
+        "relations.json",
+        "artifacts/granularity-choice.json"
+      ],
+      "missing_artifacts": [],
+      "roles_required": [
+        "doc_author",
+        "domain_reviewer",
+        "contract_architect",
+        "critic_verifier"
+      ],
+      "final_verdict": "approve",
+      "unresolved_records": [],
+      "next_action": "show the existing user gate; machine review does not replace approve",
+      "iterations": [
+        {
+          "iteration": 1,
+          "started_at": "2026-08-07T06:23:39.985Z",
+          "completed_at": "2026-08-07T06:28:44.748Z",
+          "artifact_hash": "cade049e4a04b84e",
+          "artifact_files": [
+            "SR.md",
+            "PilotPlan.md",
+            "relations.json",
+            "artifacts/granularity-choice.json"
+          ],
+          "missing_artifacts": [],
+          "agent_tasks": {
+            "doc_author": {
+              "role": "doc_author",
+              "agent_name": "veripilot-doc-author",
+              "agent_id": "veripilot-doc-author:vpr-plan-loop-20260807-062339985Z:i1",
+              "can_edit": true,
+              "prerequisites": [],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/plan-loop/vpr-plan-loop-20260807-062339985Z/iteration-1/doc_author.md"
+            },
+            "domain_reviewer": {
+              "role": "domain_reviewer",
+              "agent_name": "veripilot-domain-reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-plan-loop-20260807-062339985Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/plan-loop/vpr-plan-loop-20260807-062339985Z/iteration-1/domain_reviewer.md"
+            },
+            "contract_architect": {
+              "role": "contract_architect",
+              "agent_name": "veripilot-contract-architect",
+              "agent_id": "veripilot-contract-architect:vpr-plan-loop-20260807-062339985Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/plan-loop/vpr-plan-loop-20260807-062339985Z/iteration-1/contract_architect.md"
+            },
+            "critic_verifier": {
+              "role": "critic_verifier",
+              "agent_name": "veripilot-critic-verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-plan-loop-20260807-062339985Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author",
+                "domain_reviewer",
+                "contract_architect"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/plan-loop/vpr-plan-loop-20260807-062339985Z/iteration-1/critic_verifier.md"
+            }
+          },
+          "roles_completed": [
+            "doc_author",
+            "domain_reviewer",
+            "contract_architect",
+            "critic_verifier"
+          ],
+          "records": [
+            {
+              "at": "2026-08-07T06:24:46.167Z",
+              "iteration": 1,
+              "role": "doc_author",
+              "agent_id": "veripilot-doc-author:vpr-plan-loop-20260807-062339985Z:i1",
+              "agent_name": "veripilot-doc-author",
+              "artifact_hash": "cade049e4a04b84e",
+              "verdict": "approve",
+              "text": "SR.md fully covers IR in-scope requirements (IR 3.1 -> SR-1, IR 3.2 -> SR-2) with future undo correctly excluded; each SR is single-responsibility with runtime-verifiable full-text ACs and evidence anchors; single coarse milestone M1 containing SR-1+SR-2 is justified by shared DataModel.ets/ToDoListPage.ets; relations.json matches the plan. pilot-relations ALL PASS; pilot-check passes except the expected missing PRD.md.",
+              "findings": "none"
+            },
+            {
+              "at": "2026-08-07T06:26:52.684Z",
+              "iteration": 1,
+              "role": "domain_reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-plan-loop-20260807-062339985Z:i1",
+              "agent_name": "veripilot-domain-reviewer",
+              "artifact_hash": "cade049e4a04b84e",
+              "verdict": "approve",
+              "text": "SR.md and PilotPlan.md faithfully cover confirmed IR 7bbb9178aa230b55: both journeys mapped to observable runtime ACs including empty/edge states, zero-permission posture verified against module.json5, and the coarse single-milestone grouping is sound because both SRs share DataModel.ets/ToDoListPage.ets and AC-2.3 jointly verifies clear+counter; plan risks match the real ArkUI reactivity behavior.",
+              "findings": "Minor, non-blocking: SR-2 states Depends on: none while AC-2.3 exercises SR-1's Clear Completed action; contained by the single M1 grouping but could be stated explicitly in a future revision"
+            },
+            {
+              "at": "2026-08-07T06:27:22.848Z",
+              "iteration": 1,
+              "role": "contract_architect",
+              "agent_id": "veripilot-contract-architect:vpr-plan-loop-20260807-062339985Z:i1",
+              "agent_name": "veripilot-contract-architect",
+              "artifact_hash": "cade049e4a04b84e",
+              "verdict": "approve",
+              "text": "Cross-document consistency holds: SR-1/SR-2/M1 ids, containment, no-dependency declarations and single-milestone ordering agree across SR.md, PilotPlan.md and relations.json (pilot-relations ALL PASS); SR.md cites the confirmed IR hash 7bbb9178aa230b55 matching ir-state.json; PRDCHECK-SR1-CLEAR/EMPTY and PRDCHECK-SR2-COUNTER/REFRESH fit the PRDCHECK_MARK convention static-gate.js consumes; mapped files viewmodel/DataModel.ets and pages/ToDoListPage.ets exist in the real entry module and the stated ArkUI reactivity risks are accurate (@Observed TaskItem + @ObjectLink toggle bypasses page @State); build boundaries safe: entry module only, module.json5 has no requestPermissions and none added, no new Kits, bundle com.huawei.todolist matches.",
+              "findings": "Non-blocking: target repo is currently checked out on main though branch veripilot-e2e exists locally, so implementation must switch branches before any write; counter refresh mitigation will plausibly also touch view/ToDoItem.ets which the plan's shared-file statement omits, acceptable since PRD is SSOT for file mappings"
+            },
+            {
+              "at": "2026-08-07T06:28:44.748Z",
+              "iteration": 1,
+              "role": "critic_verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-plan-loop-20260807-062339985Z:i1",
+              "agent_name": "veripilot-critic-verifier",
+              "artifact_hash": "cade049e4a04b84e",
+              "verdict": "approve",
+              "text": "Final rollup verified: doc_author, domain_reviewer, and contract_architect all approved on the current artifact hash cade049e4a04b84e with no unresolved non-approve records; independent re-check confirms pilot-relations ALL PASS, M1 contains SR-1/SR-2 exactly once with only hard contains edges matching the declared no-dependency SRs, SR ACs are runtime-verifiable with PRDCHECK anchors, and PilotPlan.md is clear on scope, coarse-granularity rationale, ArkUI reactivity risks, and acceptance.",
+              "findings": "Echoing non-blocking prior findings for downstream: SR-2 declares Depends on: none while AC-2.3 exercises SR-1's Clear Completed action (contained by single-M1 grouping); target repo is checked out on main so implementation must switch to veripilot-e2e before any write; counter refresh mitigation may also touch view/ToDoItem.ets which the plan's shared-file statement omits (PRD remains SSOT for file mappings)"
+            }
+          ],
+          "verdict_rollup": {
+            "final_verdict": "approve",
+            "non_approve_records": [],
+            "blocked_records": [],
+            "ask_human_records": [],
+            "iterate_records": [],
+            "all_roles_approved": true
+          }
+        }
+      ]
+    },
+    "selection_loop": {
+      "schema_version": "veripilot.machine_review.v1",
+      "loop": "selection_loop",
+      "run_id": "vpr-selection-loop-20260807-062906002Z",
+      "trigger": "initial",
+      "status": "approved",
+      "started_at": "2026-08-07T06:29:06.002Z",
+      "completed_at": "2026-08-07T06:34:31.719Z",
+      "limit": 3,
+      "current_iteration": 1,
+      "artifact_hash": "e28a39d0ba631af0",
+      "artifact_files": [
+        "SR.md",
+        "PilotPlan.md",
+        "relations.json",
+        "kit-map.md"
+      ],
+      "missing_artifacts": [],
+      "roles_required": [
+        "doc_author",
+        "domain_reviewer",
+        "contract_architect",
+        "critic_verifier"
+      ],
+      "final_verdict": "approve",
+      "unresolved_records": [],
+      "next_action": "show the existing user gate; machine review does not replace approve",
+      "iterations": [
+        {
+          "iteration": 1,
+          "started_at": "2026-08-07T06:29:06.002Z",
+          "completed_at": "2026-08-07T06:34:31.719Z",
+          "artifact_hash": "e28a39d0ba631af0",
+          "artifact_files": [
+            "SR.md",
+            "PilotPlan.md",
+            "relations.json",
+            "kit-map.md"
+          ],
+          "missing_artifacts": [],
+          "agent_tasks": {
+            "doc_author": {
+              "role": "doc_author",
+              "agent_name": "veripilot-doc-author",
+              "agent_id": "veripilot-doc-author:vpr-selection-loop-20260807-062906002Z:i1",
+              "can_edit": true,
+              "prerequisites": [],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/selection-loop/vpr-selection-loop-20260807-062906002Z/iteration-1/doc_author.md"
+            },
+            "domain_reviewer": {
+              "role": "domain_reviewer",
+              "agent_name": "veripilot-domain-reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-selection-loop-20260807-062906002Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/selection-loop/vpr-selection-loop-20260807-062906002Z/iteration-1/domain_reviewer.md"
+            },
+            "contract_architect": {
+              "role": "contract_architect",
+              "agent_name": "veripilot-contract-architect",
+              "agent_id": "veripilot-contract-architect:vpr-selection-loop-20260807-062906002Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/selection-loop/vpr-selection-loop-20260807-062906002Z/iteration-1/contract_architect.md"
+            },
+            "critic_verifier": {
+              "role": "critic_verifier",
+              "agent_name": "veripilot-critic-verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-selection-loop-20260807-062906002Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author",
+                "domain_reviewer",
+                "contract_architect"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/selection-loop/vpr-selection-loop-20260807-062906002Z/iteration-1/critic_verifier.md"
+            }
+          },
+          "roles_completed": [
+            "doc_author",
+            "domain_reviewer",
+            "contract_architect",
+            "critic_verifier"
+          ],
+          "records": [
+            {
+              "at": "2026-08-07T06:30:33.305Z",
+              "iteration": 1,
+              "role": "doc_author",
+              "agent_id": "veripilot-doc-author:vpr-selection-loop-20260807-062906002Z:i1",
+              "agent_name": "veripilot-doc-author",
+              "artifact_hash": "e28a39d0ba631af0",
+              "verdict": "approve",
+              "text": "kit-map.md is complete and accurate: SR-1 and SR-2 both carry Selected/Confidence/References in the QA-matched list format (verified against pilot-qa.js kitMapCoversSr), every cited score and clause matches artifacts/verikit-recall-sr1-sr2.json exactly, arkui selection is consistent with the target project's existing ArkUI/@State/@ObjectLink usage, and all five higher/nearby-ranked kits are excluded with domain-specific reasons; no new Kit, dependency, or permission, matching IR scope.",
+              "findings": "none"
+            },
+            {
+              "at": "2026-08-07T06:31:51.522Z",
+              "iteration": 1,
+              "role": "domain_reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-selection-loop-20260807-062906002Z:i1",
+              "agent_name": "veripilot-domain-reviewer",
+              "artifact_hash": "e28a39d0ba631af0",
+              "verdict": "approve",
+              "text": "arkui is genuinely sufficient for both SRs: SR-1 is a conditional control plus an in-memory bulk splice and SR-2 is a header Text over view-model-derived counts; verified against the real app that no data, notification, widget, or background Kit is needed (persistence and widgets are explicit IR non-goals), all five excluded kits are domain-irrelevant, recall numbers match artifacts/verikit-recall-sr1-sr2.json exactly, and module.json5 declares zero permissions with no new permission or lifecycle conflict introduced.",
+              "findings": "none"
+            },
+            {
+              "at": "2026-08-07T06:32:47.970Z",
+              "iteration": 1,
+              "role": "contract_architect",
+              "agent_id": "veripilot-contract-architect:vpr-selection-loop-20260807-062906002Z:i1",
+              "agent_name": "veripilot-contract-architect",
+              "artifact_hash": "e28a39d0ba631af0",
+              "verdict": "approve",
+              "text": "kit-map.md is structurally consistent with SR.md/PilotPlan.md/relations.json (exactly SR-1 and SR-2, both under M1, no extras), all cited recall scores match artifacts/verikit-recall-sr1-sr2.json exactly (arkui 0.4808 8/38, form-kit 0.5968 top-1, and the four other exclusions), both SR sections satisfy the pilot-qa Selected/Confidence/References format, and selecting built-in arkui implies no build-boundary change: target oh-package.json5 dependencies are empty and module.json5 declares no permissions.",
+              "findings": "none"
+            },
+            {
+              "at": "2026-08-07T06:34:31.719Z",
+              "iteration": 1,
+              "role": "critic_verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-selection-loop-20260807-062906002Z:i1",
+              "agent_name": "veripilot-critic-verifier",
+              "artifact_hash": "e28a39d0ba631af0",
+              "verdict": "approve",
+              "text": "All three prior roles approved on artifact hash e28a39d0ba631af0 with no unresolved non-approve records; independently verified that every cited recall score and clause in kit-map.md matches artifacts/verikit-recall-sr1-sr2.json exactly, arkui selection per SR is clause-grounded with all five higher/nearby-ranked kits excluded for domain-specific reasons, the kit-map honestly flags arkui ranking #3 as an evaluation observation, and no new Kit, dependency, or permission is introduced (module.json5 declares zero permissions), so no recipe conflict or sensitive capability concern remains.",
+              "findings": "none"
+            }
+          ],
+          "verdict_rollup": {
+            "final_verdict": "approve",
+            "non_approve_records": [],
+            "blocked_records": [],
+            "ask_human_records": [],
+            "iterate_records": [],
+            "all_roles_approved": true
+          }
+        }
+      ]
+    },
+    "contract_loop": {
+      "schema_version": "veripilot.machine_review.v1",
+      "loop": "contract_loop",
+      "run_id": "vpr-contract-loop-20260807-071539361Z",
+      "trigger": "drift",
+      "status": "approved",
+      "started_at": "2026-08-07T07:15:39.361Z",
+      "completed_at": "2026-08-07T07:25:10.037Z",
+      "limit": 3,
+      "current_iteration": 1,
+      "artifact_hash": "d6c0f3664e1a3732",
+      "artifact_files": [
+        "SR.md",
+        "PilotPlan.md",
+        "relations.json",
+        "kit-map.md",
+        "PRD.md"
+      ],
+      "missing_artifacts": [],
+      "roles_required": [
+        "doc_author",
+        "domain_reviewer",
+        "contract_architect",
+        "critic_verifier"
+      ],
+      "final_verdict": "approve",
+      "unresolved_records": [],
+      "next_action": "show the existing user gate; machine review does not replace approve",
+      "iterations": [
+        {
+          "iteration": 1,
+          "started_at": "2026-08-07T07:15:39.361Z",
+          "completed_at": "2026-08-07T07:25:10.037Z",
+          "artifact_hash": "d6c0f3664e1a3732",
+          "artifact_files": [
+            "SR.md",
+            "PilotPlan.md",
+            "relations.json",
+            "kit-map.md",
+            "PRD.md"
+          ],
+          "missing_artifacts": [],
+          "agent_tasks": {
+            "doc_author": {
+              "role": "doc_author",
+              "agent_name": "veripilot-doc-author",
+              "agent_id": "veripilot-doc-author:vpr-contract-loop-20260807-071539361Z:i1",
+              "can_edit": true,
+              "prerequisites": [],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/contract-loop/vpr-contract-loop-20260807-071539361Z/iteration-1/doc_author.md"
+            },
+            "domain_reviewer": {
+              "role": "domain_reviewer",
+              "agent_name": "veripilot-domain-reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-contract-loop-20260807-071539361Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/contract-loop/vpr-contract-loop-20260807-071539361Z/iteration-1/domain_reviewer.md"
+            },
+            "contract_architect": {
+              "role": "contract_architect",
+              "agent_name": "veripilot-contract-architect",
+              "agent_id": "veripilot-contract-architect:vpr-contract-loop-20260807-071539361Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/contract-loop/vpr-contract-loop-20260807-071539361Z/iteration-1/contract_architect.md"
+            },
+            "critic_verifier": {
+              "role": "critic_verifier",
+              "agent_name": "veripilot-critic-verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-contract-loop-20260807-071539361Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author",
+                "domain_reviewer",
+                "contract_architect"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/contract-loop/vpr-contract-loop-20260807-071539361Z/iteration-1/critic_verifier.md"
+            }
+          },
+          "roles_completed": [
+            "doc_author",
+            "contract_architect",
+            "domain_reviewer",
+            "critic_verifier"
+          ],
+          "records": [
+            {
+              "at": "2026-08-07T07:19:48.298Z",
+              "iteration": 1,
+              "role": "doc_author",
+              "agent_id": "veripilot-doc-author:vpr-contract-loop-20260807-071539361Z:i1",
+              "agent_name": "veripilot-doc-author",
+              "artifact_hash": "d6c0f3664e1a3732",
+              "verdict": "approve",
+              "text": "Drift is the single AC-2.3 parenthetical declaring the device-journey UI assertion text; the AC sentence stays byte-for-byte verbatim from SR.md with its SR2_COUNTER_OK anchor, and the value 3 open · 0 done matches §7.3 J-4 and the verified 5-seed baseline (5 seeded open, 2 done cleared). The original label 设备断言文本 was not recognized by ui-assertion-integrity scopedAcceptanceEntries (requires UI Assertion / 界面断言 / UI断言 before the colon), so pilot-qa could not bind it; minimally relabeled to 设备界面断言, after which inspectScopedExpectation binds for M1/SR-2 (negative scope control still rejects). contract-check ALL PASS and static-gate M1 ALL PASS after the fix.",
+              "findings": "Fixed: AC-2.3 parenthetical label 设备断言文本 did not match ui-assertion-integrity's recognized labels, so the declared text could not bind pilot-qa's scoped ui-assertion check; relabeled minimally to 设备界面断言 (value and AC sentence untouched), binding now verified ok for M1/SR-2 and both deterministic gates ALL PASS"
+            },
+            {
+              "at": "2026-08-07T07:21:41.150Z",
+              "iteration": 1,
+              "role": "contract_architect",
+              "agent_id": "veripilot-contract-architect:vpr-contract-loop-20260807-071539361Z:i1",
+              "agent_name": "veripilot-contract-architect",
+              "artifact_hash": "d6c0f3664e1a3732",
+              "verdict": "approve",
+              "text": "AC-2.3 post-anchor parenthetical (SR-2 设备界面断言: 3 open · 0 done) is safe: all six §6 acceptance sentences remain verbatim vs SR.md (parenthetical sits after the anchor, outside inherited text), inspectScopedExpectation binds '3 open · 0 done' to M1/SR-2 only (rejects M1-only, SR-1, and altered text), the value matches §7 J-4's expected final state, and contract-check plus static-gate M1 are ALL PASS.",
+              "findings": "none"
+            },
+            {
+              "at": "2026-08-07T07:22:25.773Z",
+              "iteration": 1,
+              "role": "domain_reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-contract-loop-20260807-071539361Z:i1",
+              "agent_name": "veripilot-domain-reviewer",
+              "artifact_hash": "d6c0f3664e1a3732",
+              "verdict": "approve",
+              "text": "Drift verified as the single AC-2.3 post-anchor parenthetical (SR-2 设备界面断言: 3 open · 0 done); all six AC sentences remain byte-for-byte verbatim from SR.md with anchors unchanged, the declared value matches §7.3 J-4 and the 5-seed baseline (5 seeds confirmed in target strarray.json; J-2/J-3 leave 3 open, 0 done), and no acceptance meaning, permission, journey-coverage, or dependency change results. Independently re-ran contract-check (ALL PASS) and static-gate M1 (ALL PASS), and live-tested inspectScopedExpectation: binds ok for M1/SR-2 with negative scope and negative text controls correctly rejected.",
+              "findings": "Informational (non-blocking): the parenthetical hard-codes the baseline-derived value 3 open · 0 done while §7.3 notes seed count follows the actual target project; if todo_seed_tasks ever changes, this declared assertion text must be re-derived alongside J-1..J-4"
+            },
+            {
+              "at": "2026-08-07T07:25:10.037Z",
+              "iteration": 1,
+              "role": "critic_verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-contract-loop-20260807-071539361Z:i1",
+              "agent_name": "veripilot-critic-verifier",
+              "artifact_hash": "d6c0f3664e1a3732",
+              "verdict": "approve",
+              "text": "Drift re-review rollup verified: doc_author, contract_architect, and domain_reviewer all recorded approve with correct distinct i1 agent ids bound to the current non-stale artifact_hash d6c0f3664e1a3732, and no unresolved non-approve records remain. Independently re-verified the single-drift AC-2.3 post-anchor parenthetical (SR-2 设备界面断言: 3 open · 0 done): all six section-6 AC sentences stay byte-for-byte verbatim from SR.md with anchors unchanged, the declared value matches section-7.3 J-4 and the 5-entry todo_seed_tasks seed counted in the target project, and inspectScopedExpectation live-tested binds ok for M1/SR-2 while M1-only, SR-1, and altered-text controls reject. contract-check ALL PASS, static-gate M1 ALL PASS, and kit-map/relations/PilotPlan binding hashes (plan c71fc4bc7a32652a, sr 12fa49c0a3d61cdd, relations 4b6209502c4a481b) match pilot-state.",
+              "findings": "Informational (non-blocking, concurred with domain_reviewer): the AC-2.3 parenthetical hard-codes the baseline-derived value 3 open · 0 done while section 7.3 defers seed count to the actual target project; if todo_seed_tasks changes, the declared assertion text must be re-derived alongside J-1..J-4"
+            }
+          ],
+          "verdict_rollup": {
+            "final_verdict": "approve",
+            "non_approve_records": [],
+            "blocked_records": [],
+            "ask_human_records": [],
+            "iterate_records": [],
+            "all_roles_approved": true
+          }
+        }
+      ]
+    }
+  },
+  "veripilot_machine_review_limit_default": 3,
+  "machine_review_status": {
+    "loop": "contract_loop",
+    "status": "approved",
+    "run_id": "vpr-contract-loop-20260807-071539361Z",
+    "iteration": 1,
+    "limit": 3,
+    "final_verdict": "approve",
+    "next_action": "show the existing user gate; machine review does not replace approve"
+  },
+  "updated_at": "2026-08-07T07:29:49.115Z",
+  "milestones": {
+    "M1": {
+      "status": "accepted",
+      "srs": [
+        "SR-1",
+        "SR-2"
+      ],
+      "contains_srs": [
+        "SR-1",
+        "SR-2"
+      ],
+      "depends_on": [],
+      "priority": "high",
+      "sequenced_after": [],
+      "validates_after": [],
+      "shares_component": [],
+      "related_to": [],
+      "conflicts_with": [],
+      "containment_notes": [
+        "SR-1, SR-2"
+      ],
+      "relation_notes": [],
+      "planning_notes": [],
+      "acceptance": {
+        "total_attempts": 1,
+        "total_auto_attempts": 0,
+        "current_auto_run_id": null,
+        "current_auto_attempts": 0,
+        "current_auto_limit": null,
+        "last_decision": "accepted",
+        "last_attempt_at": "2026-08-07T07:29:49.111Z"
+      },
+      "visual_acceptance": "runtime_screenshot_present",
+      "qa_acceptance_binding": {
+        "schema_version": "veripilot.qa_acceptance_binding.v1",
+        "accepted_at": "2026-08-07T07:29:49.111Z",
+        "decision": "accepted",
+        "approved_plan_hash": "c71fc4bc7a32652a",
+        "prd_hash": "cb0132a536565536",
+        "project": "/Users/rshu/Documents/GitHub/ToDoListArkTS-Demo",
+        "project_source_hash": "cd363cad11d233bd9f8b13f4af51f18a367e1efaf51b6c989a28b8a6d5cb2772",
+        "project_source_algorithm": "sha256-path-content-v1",
+        "evidence_hash": "694e0e115d5894ebd6e89db2e8ae960b142be4fe8fd1e026d1601b8856057b0f",
+        "evidence_algorithm": "sha256-milestone-evidence-v1",
+        "evidence_entry_count": 60,
+        "workflow_contract_hash": "2638391250420f8d024a6fa0ca603e0ea062ed31b16319af84b1df687c3bfbc5",
+        "workflow_contract_algorithm": "sha256-workflow-contract-v1",
+        "workflow_contract_file_count": 6,
+        "workflow_contract_components": {
+          "IR.md": "7bbb9178aa230b556386e32eda5a54215a44bca6a88128896160f6f82dce2288",
+          "SR.md": "12fa49c0a3d61cdde07ab1d1c6d79a6023e7a8d6f6720d76182a2cd9ea10e0c2",
+          "kit-map.md": "298355ee589d5eda1ecb94ce8dfabadfac475f42f4b9bc858bcfc88610e66f8d",
+          "PilotPlan.md": "c71fc4bc7a32652afe6a056e58b9dc469b03d6985351ead893548067da3fc5d0",
+          "relations.json": "4b6209502c4a481ba69deca130eab44a1cfba56cb9abf04f997ba9a7f000892b",
+          "PRD.md": "cb0132a536565536f5ea3260d65f1baee30babc63738268889b6b42b6b9b0242"
+        },
+        "latest_build_run_id": "402a026b-914c-4c74-801e-773cbce78f76",
+        "latest_build_evidence_hashes": [
+          "artifacts/m1-build-build-6a0728f29717.log=ce23d942c779b5ff01f827d35757b73d503dced80fbd42b47aaf1cc0747bb849",
+          "artifacts/m1-hap-entry-default-unsigned-41dfe477528b.hap=23bd5bea90a3ec400c04799ab399239863317e0db5d92d33951daf65b520a75b"
+        ],
+        "visual_evidence": [
+          {
+            "destination": "artifacts/m1-app-screenshot-4f76696655c1.jpeg",
+            "sha256": "ca3d98ef77a092dbe3e6ddc4b23f281ec3f8c83fbae90abd4ed87f8e2b0f14e9"
+          },
+          {
+            "destination": "artifacts/m1-app-screenshot-bb0265a9a021.jpeg",
+            "sha256": "fe4f5528b38f68a0d451f74a114bf5d0237f2faa31af1a4d1b7fdf16d647017e"
+          },
+          {
+            "destination": "artifacts/m1-app-screenshot-e36883eb15d9.jpeg",
+            "sha256": "3d813629cd6374a624947e0b7cb4e1b966d62a4a69ee993eebccdd6884f39d76"
+          }
+        ],
+        "visual_provenance": {
+          "mode": "human",
+          "destination": "artifacts/milestone-m1-human-confirmation.md",
+          "sha256": "95253ba727dd090b0ea938f7a2456ae025396975cc9a215ac2413b71974ee3ff"
+        }
+      }
+    }
+  },
+  "current_milestone": "M1",
+  "relations_schema_version": "veripilot.relations.v1",
+  "relationships": {
+    "schema_version": "veripilot.relations.v1",
+    "nodes": [
+      {
+        "id": "M1",
+        "type": "milestone",
+        "title": "Clear Completed with live counters"
+      },
+      {
+        "id": "SR-1",
+        "type": "sr"
+      },
+      {
+        "id": "SR-2",
+        "type": "sr"
+      }
+    ],
+    "edges": [
+      {
+        "from": "M1",
+        "to": "SR-1",
+        "type": "contains",
+        "strength": "hard",
+        "reason": "M1 contains SR-1",
+        "source": "derived_from_pilot_plan"
+      },
+      {
+        "from": "M1",
+        "to": "SR-2",
+        "type": "contains",
+        "strength": "hard",
+        "reason": "M1 contains SR-2",
+        "source": "derived_from_pilot_plan"
+      }
+    ]
+  },
+  "relations_valid": true,
+  "relations_errors": [],
+  "relations_warnings": [],
+  "current_plan_hash": "c71fc4bc7a32652a",
+  "plan_drift": false,
+  "approved_plan_hash": "c71fc4bc7a32652a",
+  "last_blocker": null,
+  "gate_status": "ready_to_advance",
+  "last_user_action": null,
+  "plan_approval": {
+    "schema_version": "veripilot.plan_approval.v2",
+    "plan_hash": "c71fc4bc7a32652a",
+    "sr_hash": "12fa49c0a3d61cdd",
+    "relations_hash": "4b6209502c4a481b",
+    "mode": "human",
+    "approved_at": "2026-08-07T06:29:05.874Z",
+    "approved_by": "user",
+    "approval_command": "/veripilot:pilot approve 20260807-todo-clear-completed",
+    "auto_run_id": null
+  },
+  "next_options": [
+    "approve",
+    "feedback",
+    "back",
+    "pause"
+  ],
+  "last_transition": {
+    "from": "build_loop",
+    "to": "qa_loop",
+    "reason": "milestone build artifacts are ready for QA",
+    "action": "run pilot-qa",
+    "user_visible": true,
+    "approved_by_user": false
+  },
+  "current_loop": "qa_loop",
+  "plan_granularity": "coarse",
+  "last_planning_trace": {
+    "milestone": "M1",
+    "priority": "high",
+    "contains_srs": [
+      "SR-1",
+      "SR-2"
+    ],
+    "containment_notes": [
+      "SR-1, SR-2"
+    ],
+    "depends_on": [],
+    "sequenced_after": [],
+    "validates_after": [],
+    "shares_component": [],
+    "related_to": [],
+    "conflicts_with": [],
+    "relation_notes": [],
+    "planning_notes": [],
+    "granularity": "coarse",
+    "granularity_reason": null,
+    "granularity_recommended": null,
+    "granularity_source": null
+  },
+  "visual_acceptance_debts": {},
+  "visual_acceptance_debt": null,
+  "stage": "qa_accepted",
+  "review_notes": [],
+  "rollback": null
+}

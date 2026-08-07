@@ -1,0 +1,71 @@
+{
+  "updated_at": "2026-08-07T07:30:55.834Z",
+  "requirements": [
+    {
+      "req_id": "20260616-taskmgr",
+      "type": "R3",
+      "title": "1. 任务可增删改并本地持久化（重启保留）；",
+      "status": "done",
+      "phase": "S7",
+      "target_project": "examples/ToDoListArkTS-Demo",
+      "ephemeral": false,
+      "updated_at": "2026-06-17T08:01:43.840Z",
+      "state_source": "state.json"
+    },
+    {
+      "req_id": "20260617-flowershop",
+      "type": "R3",
+      "title": "req-id**: 20260617-flowershop",
+      "status": "done",
+      "phase": "S7",
+      "target_project": "examples/Flower-eShop",
+      "ephemeral": false,
+      "updated_at": "2026-06-17T11:18:43.326Z",
+      "state_source": "state.json"
+    },
+    {
+      "req_id": "20260617-flowershop-r2",
+      "type": "R2",
+      "title": "req-id**: 20260617-flowershop-r2",
+      "status": "done",
+      "phase": "S7",
+      "target_project": "examples/FlowerShop-R2",
+      "ephemeral": false,
+      "updated_at": "2026-06-18T08:04:19.039Z",
+      "state_source": "state.json"
+    },
+    {
+      "req_id": "20260617-sliced-demo",
+      "type": "R3",
+      "title": "20260617-sliced-demo",
+      "status": "running",
+      "phase": "S6",
+      "target_project": "examples/ToDoListArkTS-Demo",
+      "ephemeral": false,
+      "updated_at": "2026-06-17T06:11:01.076Z",
+      "state_source": "state.json"
+    },
+    {
+      "req_id": "20260626-flowershop",
+      "type": "R2",
+      "title": "req-id**: 20260626-flowershop",
+      "status": "done",
+      "phase": "S7",
+      "target_project": "examples/FlowerShop-R2",
+      "ephemeral": false,
+      "updated_at": "2026-06-28T13:57:34.180Z",
+      "state_source": "state.json"
+    },
+    {
+      "req_id": "20260807-todo-clear-completed",
+      "type": "?",
+      "title": "ToDoListArkTS-Demo: Clear Completed Tasks — Intent",
+      "status": "qa_accepted",
+      "phase": "qa_loop",
+      "target_project": "/Users/rshu/Documents/GitHub/ToDoListArkTS-Demo",
+      "ephemeral": false,
+      "updated_at": "2026-08-07T07:29:49.115Z",
+      "state_source": "pilot-state.json"
+    }
+  ]
+}

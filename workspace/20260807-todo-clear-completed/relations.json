@@ -1,0 +1,38 @@
+{
+  "schema_version": "veripilot.relations.v1",
+  "generated_at": "2026-08-07T06:23:31.850Z",
+  "source": "derived_from_pilot_plan",
+  "nodes": [
+    {
+      "id": "M1",
+      "type": "milestone",
+      "title": "Clear Completed with live counters"
+    },
+    {
+      "id": "SR-1",
+      "type": "sr"
+    },
+    {
+      "id": "SR-2",
+      "type": "sr"
+    }
+  ],
+  "edges": [
+    {
+      "from": "M1",
+      "to": "SR-1",
+      "type": "contains",
+      "strength": "hard",
+      "reason": "M1 contains SR-1",
+      "source": "derived_from_pilot_plan"
+    },
+    {
+      "from": "M1",
+      "to": "SR-2",
+      "type": "contains",
+      "strength": "hard",
+      "reason": "M1 contains SR-2",
+      "source": "derived_from_pilot_plan"
+    }
+  ]
+}

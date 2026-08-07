@@ -1,0 +1,180 @@
+{
+  "schema_version": "veripilot.ir_state.v1",
+  "current_loop": "plan_loop",
+  "confirmation_status": "confirmed",
+  "current_ir_hash": "7bbb9178aa230b55",
+  "confirmed_ir_hash": "7bbb9178aa230b55",
+  "gate_status": "approved",
+  "last_user_action": "approve",
+  "next_options": [
+    "continue_to_plan_loop"
+  ],
+  "feedback_log": [],
+  "last_transition": {
+    "from": "ir_generation_loop",
+    "to": "plan_loop",
+    "reason": "IR confirmed by user",
+    "action": "confirm-ir",
+    "user_visible": true,
+    "approved_by_user": true
+  },
+  "updated_at": "2026-08-07T06:22:52.376Z",
+  "source": "goal: complete and end to end test VeriPilot new workflow (ToDoListArkTS-Demo clear-completed feature)",
+  "target_project": "/Users/rshu/Documents/GitHub/ToDoListArkTS-Demo",
+  "mode": "interactive",
+  "machine_reviews": {
+    "IR_generation_loop": {
+      "schema_version": "veripilot.machine_review.v1",
+      "loop": "IR_generation_loop",
+      "run_id": "vpr-ir-generation-loop-20260807-061036159Z",
+      "trigger": "initial",
+      "status": "approved",
+      "started_at": "2026-08-07T06:10:36.159Z",
+      "completed_at": "2026-08-07T06:20:24.345Z",
+      "limit": 3,
+      "current_iteration": 1,
+      "artifact_hash": "538886abb09a654a",
+      "artifact_files": [
+        "IR.md"
+      ],
+      "missing_artifacts": [],
+      "roles_required": [
+        "doc_author",
+        "domain_reviewer",
+        "contract_architect",
+        "critic_verifier"
+      ],
+      "final_verdict": "approve",
+      "unresolved_records": [],
+      "next_action": "show the existing user gate; machine review does not replace approve",
+      "iterations": [
+        {
+          "iteration": 1,
+          "started_at": "2026-08-07T06:10:36.159Z",
+          "completed_at": "2026-08-07T06:20:24.345Z",
+          "artifact_hash": "538886abb09a654a",
+          "artifact_files": [
+            "IR.md"
+          ],
+          "missing_artifacts": [],
+          "agent_tasks": {
+            "doc_author": {
+              "role": "doc_author",
+              "agent_name": "veripilot-doc-author",
+              "agent_id": "veripilot-doc-author:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "can_edit": true,
+              "prerequisites": [],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/ir-generation-loop/vpr-ir-generation-loop-20260807-061036159Z/iteration-1/doc_author.md"
+            },
+            "domain_reviewer": {
+              "role": "domain_reviewer",
+              "agent_name": "veripilot-domain-reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/ir-generation-loop/vpr-ir-generation-loop-20260807-061036159Z/iteration-1/domain_reviewer.md"
+            },
+            "contract_architect": {
+              "role": "contract_architect",
+              "agent_name": "veripilot-contract-architect",
+              "agent_id": "veripilot-contract-architect:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/ir-generation-loop/vpr-ir-generation-loop-20260807-061036159Z/iteration-1/contract_architect.md"
+            },
+            "critic_verifier": {
+              "role": "critic_verifier",
+              "agent_name": "veripilot-critic-verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "can_edit": false,
+              "prerequisites": [
+                "doc_author",
+                "domain_reviewer",
+                "contract_architect"
+              ],
+              "prompt_file": "/Users/rshu/Documents/GitHub/VeriSkill/VeriPilot/workspace/20260807-todo-clear-completed/artifacts/machine-review/ir-generation-loop/vpr-ir-generation-loop-20260807-061036159Z/iteration-1/critic_verifier.md"
+            }
+          },
+          "roles_completed": [
+            "doc_author",
+            "domain_reviewer",
+            "contract_architect",
+            "critic_verifier"
+          ],
+          "records": [
+            {
+              "at": "2026-08-07T06:15:56.351Z",
+              "iteration": 1,
+              "role": "doc_author",
+              "agent_id": "veripilot-doc-author:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "agent_name": "veripilot-doc-author",
+              "artifact_hash": "538886abb09a654a",
+              "verdict": "approve",
+              "text": "Revised IR.md to the template chapter structure with corrected project facts; ir-coverage now PASS 13/13 (generic) and all verified facts match the target project.",
+              "findings": "Draft failed ir-coverage 7/13 missing positioning/target-users/value-proposition/privacy-runtime-permissions/user-journeys/kit-notes, restructured to 11-chapter template now PASS 13/13; Technical Notes claimed HarmonyOS 6.1.1(24) SDK but build-profile.json5 has compileSdk/targetSdk 6.0.2(22) and compatibleSdk 5.0.0(12), corrected; claimed veripilot-e2e branch but main is checked out (veripilot-e2e exists locally), corrected; verified bundle com.huawei.todolist, TaskItem{id,content,done}, seed resource app.strarray.todo_seed_tasks, zero permissions in module.json5, no add-task UI; added key technical point that @ObjectLink done toggles do not refresh page-level @State counter"
+            },
+            {
+              "at": "2026-08-07T06:17:46.910Z",
+              "iteration": 1,
+              "role": "domain_reviewer",
+              "agent_id": "veripilot-domain-reviewer:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "agent_name": "veripilot-domain-reviewer",
+              "artifact_hash": "538886abb09a654a",
+              "verdict": "approve",
+              "text": "IR v0.2 verified against ToDoListArkTS-Demo source: bundle, zero-permission module.json5, single-page IA, SDK versions 6.0.2(22)/5.0.0(12), seed resource in base/en_US/zh_CN, DataModel/ToDoListPage/ToDoItem current-state mapping, and git branch state all match; both journeys have complete acceptance coverage and the ObjectLink counter-staleness and ForEach refresh risks are correctly identified.",
+              "findings": "none"
+            },
+            {
+              "at": "2026-08-07T06:19:23.916Z",
+              "iteration": 1,
+              "role": "contract_architect",
+              "agent_id": "veripilot-contract-architect:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "agent_name": "veripilot-contract-architect",
+              "artifact_hash": "538886abb09a654a",
+              "verdict": "approve",
+              "text": "IR v0.2 is factually consistent with the target project: SDK versions 6.0.2(22)/5.0.0(12) match build-profile.json5, module.json5 declares zero permissions with phone-only deviceTypes, TaskItem{id,content,done} and toggle/add/remove (no bulk op) match viewmodel/DataModel.ets, the single-page IA matches main_pages.json, app.strarray.todo_seed_tasks exists in base/en_US/zh_CN, and the git branch note (main checked out, local veripilot-e2e) is accurate. Structure has full parity with the IR template; file contracts and API naming are correctly deferred to the PRD, and the @ObjectLink counter-staleness risk is a real ArkUI hazard correctly flagged.",
+              "findings": "none"
+            },
+            {
+              "at": "2026-08-07T06:20:24.345Z",
+              "iteration": 1,
+              "role": "critic_verifier",
+              "agent_id": "veripilot-critic-verifier:vpr-ir-generation-loop-20260807-061036159Z:i1",
+              "agent_name": "veripilot-critic-verifier",
+              "artifact_hash": "538886abb09a654a",
+              "verdict": "approve",
+              "text": "All three prior roles approved IR v0.2 at the current artifact hash 538886abb09a654a with no unresolved records; independent recheck confirms ir-coverage PASS 13/13 (generic), product closure across both journeys with matching acceptance criteria, labeled explicit/derived assumptions, a consistent zero-permission posture, and full template format parity.",
+              "findings": "none"
+            }
+          ],
+          "verdict_rollup": {
+            "final_verdict": "approve",
+            "non_approve_records": [],
+            "blocked_records": [],
+            "ask_human_records": [],
+            "iterate_records": [],
+            "all_roles_approved": true
+          }
+        }
+      ]
+    }
+  },
+  "veripilot_machine_review_limit_default": 3,
+  "machine_review_status": {
+    "loop": "IR_generation_loop",
+    "status": "approved",
+    "run_id": "vpr-ir-generation-loop-20260807-061036159Z",
+    "iteration": 1,
+    "limit": 3,
+    "final_verdict": "approve",
+    "next_action": "show the existing user gate; machine review does not replace approve"
+  },
+  "confirmed_at": "2026-08-07T06:22:52.350Z",
+  "confirmed_by": "user",
+  "approval_mode": "human",
+  "approval_command": "/veripilot:pilot approve 20260807-todo-clear-completed"
+}

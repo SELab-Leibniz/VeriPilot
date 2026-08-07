@@ -1,0 +1,1 @@
+{"schema_version":"veripilot.auto_event.v1","generated_at":"2026-08-07T07:29:49.111Z","event":"milestone_acceptance_attempt","milestone":"M1","loop":"qa_loop","veripilot_auto_run_id":null,"mode":"manual","attempt_total":1,"attempt_auto_total":0,"attempt_in_run":null,"attempt_limit":null,"decision":"accepted","qa_report":"qa-report.md","auto_ended":false,"end_reason":null}
