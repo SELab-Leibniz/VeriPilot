@@ -560,8 +560,89 @@ const tests = [
   testEmulatorListFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails,
   testDefaultCliHomesFindUserLocalCommandLineTools,
   testAaStopTerminatesWithPidEvidence,
-  testAaStopFailureAndMissingBundle
+  testAaStopFailureAndMissingBundle,
+  testBuildFallsBackToHvigorwWhenDevecoCliMissing,
+  testBuildBlockedWithoutDevecoCliOrHvigorw
 ];
+
+function makeCliHomeWithHvigorw(root) {
+  const cliHome = path.join(root, "Documents", "command-line-tools");
+  writeFile(path.join(cliHome, "version.txt"), "Command Line Tools 6.1.1\n");
+  writeExecutable(path.join(cliHome, "bin", "hvigorw"), `#!${process.execPath}
+const fs = require("fs");
+const path = require("path");
+if (!process.env.DEVECO_SDK_HOME) { console.error("DEVECO_SDK_HOME missing"); process.exit(9); }
+if (!process.env.JAVA_HOME) { console.error("JAVA_HOME missing"); process.exit(8); }
+const out = path.join(process.cwd(), "entry", "build", "default", "outputs", "default");
+fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync(path.join(out, "entry-default-unsigned.hap"), "HAP" + Date.now());
+console.log("BUILD SUCCESSFUL in fake hvigorw");
+process.exit(0);
+`);
+  writeExecutable(path.join(cliHome, "bin", "ohpm"), `#!${process.execPath}
+console.log("fake ohpm install ok");
+process.exit(0);
+`);
+  return cliHome;
+}
+
+function testBuildFallsBackToHvigorwWhenDevecoCliMissing() {
+  const root = tempDir("vp-deveco-hvigorw");
+  const artifacts = path.join(root, "artifacts");
+  const { sdk } = writeFakeHdcSdk(root);
+  makeCliHomeWithHvigorw(root);
+  const studio = makeMacStudioFixture(root);
+  writeFile(path.join(studio.contents, "jbr", "Contents", "Home", "bin", "java"));
+  const project = path.join(root, "todo-project");
+  fs.mkdirSync(project, { recursive: true });
+  writeFile(path.join(project, "oh-package.json5"), "{}");
+  const result = spawnSync(process.execPath, [adapterPath, "build", "--project", project, "--artifacts", artifacts], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: root,
+      JAVA_HOME: "",
+      HARMONY_SDK_HOME: sdk,
+      DEVECO_SDK_HOME: sdk,
+      DEVECOCLI: path.join(root, "missing-devecocli"),
+      DEVECO_STUDIO_HOME: studio.app,
+      PATH: ""
+    }
+  });
+  const out = parseAdapterOutput(result);
+  assert.strictEqual(result.status, 0, JSON.stringify(out));
+  assert.strictEqual(out.status, "ok");
+  assert.ok(out.artifacts.some(a => a.type === "hap_artifact"), "fallback build must claim the fresh HAP");
+  const log = fs.readFileSync(out.artifacts.find(a => a.type === "build_log").path, "utf8");
+  assert.ok(/hvigorw/.test(log), "build log must record the hvigorw invocation");
+  assert.ok(/ohpm install/.test(log), "build log must record dependency install for missing oh_modules");
+}
+
+function testBuildBlockedWithoutDevecoCliOrHvigorw() {
+  const root = tempDir("vp-deveco-noBuild");
+  const artifacts = path.join(root, "artifacts");
+  const { sdk } = writeFakeHdcSdk(root);
+  const project = path.join(root, "todo-project");
+  fs.mkdirSync(project, { recursive: true });
+  const result = spawnSync(process.execPath, [adapterPath, "build", "--project", project, "--artifacts", artifacts], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: root,
+      HARMONY_SDK_HOME: sdk,
+      DEVECO_SDK_HOME: sdk,
+      DEVECOCLI: path.join(root, "missing-devecocli"),
+      DEVECO_STUDIO_HOME: path.join(root, "missing-studio"),
+      PATH: ""
+    }
+  });
+  assert.strictEqual(result.status, 2);
+  const out = parseAdapterOutput(result);
+  assert.strictEqual(out.status, "blocked");
+  assert.ok(out.errors.some(e => /devecocli|hvigorw/.test(e)), JSON.stringify(out.errors));
+}
 
 function writeFakeHdcSdkWithProcessControl(root) {
   const sdk = path.join(root, "sdk");

@@ -466,6 +466,21 @@ function detect(options = {}) {
     cliHome ? path.join(cliHome, "emulator", platform === "win32" ? "Emulator.exe" : "Emulator") : null,
     studioHome ? path.join(studioHome, "tools", "emulator", platform === "win32" ? "Emulator.exe" : "Emulator") : null
   ]);
+  const hvigorw = cliHome ? firstExisting([
+    path.join(cliHome, "bin", platform === "win32" ? "hvigorw.bat" : "hvigorw"),
+    path.join(cliHome, "hvigor", "bin", platform === "win32" ? "hvigorw.bat" : "hvigorw")
+  ]) : null;
+  const ohpm = cliHome ? firstExisting([
+    path.join(cliHome, "bin", platform === "win32" ? "ohpm.bat" : "ohpm"),
+    path.join(cliHome, "ohpm", "bin", platform === "win32" ? "ohpm.bat" : "ohpm")
+  ]) : null;
+  const javaBinary = platform === "win32" ? "java.exe" : "java";
+  const envJavaHome = envFor(options).JAVA_HOME || "";
+  const javaHome = [
+    envJavaHome,
+    studioHome ? path.join(studioHome, "jbr", "Contents", "Home") : null,
+    studioHome ? path.join(studioHome, "jbr") : null
+  ].filter(Boolean).find(home => existsFile(path.join(home, "bin", javaBinary))) || null;
   const tools = [];
   const devecoSurface = detectDevEcoSurface(devecocli, options);
   const devecoVersion = devecocli ? toolVersion(devecocli, ["--version"], options) : null;
@@ -482,8 +497,11 @@ function detect(options = {}) {
   if (hdc) tools.push({ name: "hdc", path: hdc, status: "available" });
   if (emulator) tools.push({ name: "Emulator", path: emulator, status: "available" });
   if (hilog) tools.push({ name: "hilog", path: hilog, status: "available" });
+  if (hvigorw) tools.push({ name: "hvigorw", path: hvigorw, status: "available" });
+  if (ohpm) tools.push({ name: "ohpm", path: ohpm, status: "available" });
+  if (javaHome) tools.push({ name: "java", path: javaHome, status: "available" });
   if (options.includeMcp) tools.push(detectMcpCheck(devecocli, options));
-  return { devecocli, devecoVersion, cliHome, studioHome, sdk, versions, hdc, hilog, emulator, tools, devecoSurface };
+  return { devecocli, devecoVersion, cliHome, studioHome, sdk, versions, hdc, hilog, emulator, hvigorw, ohpm, javaHome, tools, devecoSurface };
 }
 function doctorJson(options = {}) {
   const d = detect({ ...options, includeMcp: true });
@@ -722,28 +740,55 @@ function cmdBuild(rest, clean = false) {
   const project = projectRequired(rest);
   const artifacts = artifactsDirectory(rest, path.join(project, ".veripilot-deveco"));
   const d = detect();
-  if (!d.devecocli) print(result("blocked", { errors: ["devecocli not found."] }), 2);
-  const envName = clean ? "VERIPILOT_DEVECO_CLEAN_ARGS" : "VERIPILOT_DEVECO_BUILD_ARGS";
-  const args = process.env[envName]
-    ? splitArgs(process.env[envName])
-    : clean ? ["build", "clean"] : ["build"];
+  if (!d.devecocli && !d.hvigorw) {
+    print(result("blocked", { errors: ["devecocli not found and no hvigorw fallback is available."] }), 2);
+  }
+  const useHvigorw = !d.devecocli;
+  const buildTimeoutMs = Number(process.env.VERIPILOT_BUILD_TIMEOUT_MS || 600000);
   const beforeHaps = clean ? new Map() : hapSnapshot(project);
-  const r = runDeveco(d, args, { cwd: project, timeoutMs: Number(process.env.VERIPILOT_BUILD_TIMEOUT_MS || 600000) });
-  const logFile = writeLog(artifacts, clean ? "clean.log" : "build.log", commandLog(`devecocli ${args.join(" ")}`, r));
+  let r;
+  let logText;
+  if (useHvigorw) {
+    const envName = clean ? "VERIPILOT_HVIGOR_CLEAN_ARGS" : "VERIPILOT_HVIGOR_BUILD_ARGS";
+    const args = process.env[envName]
+      ? splitArgs(process.env[envName])
+      : clean ? ["clean", "--no-daemon"] : ["assembleHap", "--mode", "module", "-p", "product=default", "--no-daemon"];
+    const buildEnv = { ...process.env, DEVECO_SDK_HOME: d.sdk || "", HOS_SDK_HOME: d.sdk || "" };
+    if (d.javaHome) {
+      buildEnv.JAVA_HOME = d.javaHome;
+      buildEnv.PATH = `${path.join(d.javaHome, "bin")}${path.delimiter}${buildEnv.PATH || ""}`;
+    }
+    const logs = [];
+    if (!clean && d.ohpm && !fs.existsSync(path.join(project, "oh_modules"))) {
+      const install = runCapture(d.ohpm, ["install", "--all"], { cwd: project, env: buildEnv, timeoutMs: buildTimeoutMs });
+      logs.push(commandLog(`ohpm install --all`, install));
+    }
+    r = runCapture(d.hvigorw, args, { cwd: project, env: buildEnv, timeoutMs: buildTimeoutMs });
+    logs.push(commandLog(`hvigorw ${args.join(" ")}`, r));
+    logText = logs.join("\n");
+  } else {
+    const envName = clean ? "VERIPILOT_DEVECO_CLEAN_ARGS" : "VERIPILOT_DEVECO_BUILD_ARGS";
+    const args = process.env[envName]
+      ? splitArgs(process.env[envName])
+      : clean ? ["build", "clean"] : ["build"];
+    r = runDeveco(d, args, { cwd: project, timeoutMs: buildTimeoutMs });
+    logText = commandLog(`devecocli ${args.join(" ")}`, r);
+  }
+  const logFile = writeLog(artifacts, clean ? "clean.log" : "build.log", logText);
   const artifactsOut = [{ type: "build_log", path: logFile }];
   if (r.status === 0 && !clean) {
     for (const hap of changedHaps(project, beforeHaps)) artifactsOut.push({
       type: "hap_artifact",
       path: hap,
       sha256: fileFingerprint(hap).sha256,
-      description: "HAP created or changed by this devecocli build invocation."
+      description: `HAP created or changed by this ${useHvigorw ? "hvigorw" : "devecocli"} build invocation.`
     });
   }
   const noFreshHap = r.status === 0 && !clean && !artifactsOut.some(item => item.type === "hap_artifact");
   print(result(noFreshHap ? "partial" : r.status === 0 ? "ok" : classifyFailure(r), {
     artifacts: artifactsOut,
     warnings: noFreshHap ? ["Build exited successfully, but no new or changed HAP was observed; HAP evidence was not claimed."] : [],
-    errors: r.status === 0 ? [] : [`devecocli ${clean ? "build clean" : "build"} failed.`]
+    errors: r.status === 0 ? [] : [`${useHvigorw ? "hvigorw" : "devecocli"} ${clean ? "clean" : "build"} failed.`]
   }), r.status === 0 ? 0 : 1);
 }
 function cmdRun(rest) {
