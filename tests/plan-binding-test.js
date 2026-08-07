@@ -199,10 +199,43 @@ function testTodoDemoEndToEnd() {
   console.log("PASS testTodoDemoEndToEnd");
 }
 
+function testUnresolvedConflictBlocksBuildReadiness() {
+  const dir = tempDir("conflict-readiness");
+  writeApprovableFixture(dir);
+  assert.strictEqual(run(["lib/pilot-relations.js", "derive", dir, "--write"]).status, 0);
+  const relPath = path.join(dir, "relations.json");
+  const relations = JSON.parse(fs.readFileSync(relPath, "utf8"));
+  relations.edges.push({
+    from: "M2", to: "M1", type: "conflicts_with", strength: "hard",
+    reason: "both milestones edit the shared list store", source: "manual"
+  });
+  fs.writeFileSync(relPath, JSON.stringify(relations, null, 2));
+  assert.strictEqual(approve(dir).status, 0);
+  writePrd(dir, ["SR-1", "SR-2"]);
+
+  const readiness = run(["lib/pilot-readiness.js", dir, "--phase", "build", "--milestone", "M1", "--json"]);
+  const blocked = JSON.parse(String(readiness.stdout || "").trim());
+  assert.ok(blocked.missing.some(item => item.item === "relations conflicts_with"),
+    `unresolved conflict must block build readiness: ${JSON.stringify(blocked.missing.map(i => i.item))}`);
+
+  const resolved = JSON.parse(fs.readFileSync(relPath, "utf8"));
+  const edge = resolved.edges.find(e => e.type === "conflicts_with");
+  edge.resolution = "user approved sequential edits: M1 lands before M2 touches the store";
+  fs.writeFileSync(relPath, JSON.stringify(resolved, null, 2));
+  assert.strictEqual(approve(dir).status, 0, "re-approval binds the resolved relations revision");
+
+  const readiness2 = run(["lib/pilot-readiness.js", dir, "--phase", "build", "--milestone", "M1", "--json"]);
+  const cleared = JSON.parse(String(readiness2.stdout || "").trim());
+  assert.ok(!cleared.missing.some(item => item.item === "relations conflicts_with"),
+    `resolved conflict must not block: ${JSON.stringify(cleared.missing.map(i => i.item))}`);
+  console.log("PASS testUnresolvedConflictBlocksBuildReadiness");
+}
+
 testComputeBindingHashesAndNulls();
 testApproveWritesV2AndProof();
 testInspectRejectsSrAndRelationsDrift();
 testLegacyV1ApprovalStaysValidButUnverified();
 testStateRunFlagsBindingDriftAndReapprovalClears();
 testTodoDemoEndToEnd();
-console.log("plan-binding-test: 6 PASS");
+testUnresolvedConflictBlocksBuildReadiness();
+console.log("plan-binding-test: 7 PASS");
