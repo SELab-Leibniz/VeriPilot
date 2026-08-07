@@ -439,6 +439,23 @@
         "verify_output"
       ],
       "output_schema": "veripilot.adapter_result.v1"
+    },
+    "aa-stop": {
+      "argv": [
+        "node",
+        "${capability_dir}/bin/deveco-cli-adapter.js",
+        "aa-stop",
+        "--artifacts",
+        "${artifacts}"
+      ],
+      "side_effects": [
+        "device_io",
+        "write_artifacts"
+      ],
+      "evidence": [
+        "verify_output"
+      ],
+      "output_schema": "veripilot.adapter_result.v1"
     }
   }
 }

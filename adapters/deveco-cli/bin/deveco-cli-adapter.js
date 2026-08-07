@@ -513,7 +513,7 @@ function doctorJson(options = {}) {
       ...(cliUsable && hasCommand("emulator") ? ["emulator-list", "emulator-start", "emulator-stop"] : []),
       ...(cliUsable && hasCommand("log") ? ["log"] : []),
       ...(cliUsable && hasCommand("docs") ? ["docs-catalog", "docs-search", "docs-read"] : []),
-      ...(hasHdc ? ["hdc-targets", "screenshot", "dump-layout", "click", "click-by-layout", "swipe", "input-text", "key-event", "unlock", "aa-start"] : [])
+      ...(hasHdc ? ["hdc-targets", "screenshot", "dump-layout", "click", "click-by-layout", "swipe", "input-text", "key-event", "unlock", "aa-start", "aa-stop"] : [])
     ],
     warnings: [
       ...(!hasDeveco ? ["devecocli not found; install @deveco/deveco-cli or set DEVECOCLI to devecocli.cmd."] : []),
@@ -1362,11 +1362,37 @@ function cmdAaStart(rest) {
     errors: r.status === 0 ? [] : ["hdc aa-start failed."]
   }), r.status === 0 ? 0 : 1);
 }
+function cmdAaStop(rest) {
+  const artifacts = artifactsDirectory(rest);
+  const d = detect();
+  const bundle = process.env.VERIPILOT_BUNDLE_NAME;
+  if (!bundle) print(result("blocked", { errors: ["VERIPILOT_BUNDLE_NAME is required for aa-stop."] }), 2);
+  const safeBundle = validatedRemoteToken(bundle, "VERIPILOT_BUNDLE_NAME", /^[A-Za-z][A-Za-z0-9_.]{0,255}$/);
+  const before = runHdc(d, ["shell", "pidof", safeBundle], { timeoutMs: 15000 });
+  const stop = runHdc(d, ["shell", "aa", "force-stop", safeBundle], { timeoutMs: 30000 });
+  const after = runHdc(d, ["shell", "pidof", safeBundle], { timeoutMs: 15000 });
+  const pidBefore = stripAnsi(before.stdout || "").trim();
+  const pidAfter = stripAnsi(after.stdout || "").trim();
+  const stillRunning = stop.status === 0 && pidAfter !== "";
+  const logFile = writeLog(artifacts, "aa-stop.log", [
+    commandLog(`hdc shell pidof ${safeBundle} (before)`, before),
+    commandLog(`hdc shell aa force-stop ${safeBundle}`, stop),
+    commandLog(`hdc shell pidof ${safeBundle} (after)`, after)
+  ].join("\n"));
+  print(result(stop.status !== 0 ? hdcResultStatus([stop]) : stillRunning ? "partial" : "ok", {
+    artifacts: [{ type: "verify_output", path: logFile }],
+    process: { pid_before: pidBefore || null, pid_after: pidAfter || null },
+    warnings: stillRunning
+      ? ["Process still reports a pid after force-stop; termination evidence is incomplete."]
+      : (pidBefore === "" ? ["Process was not running before force-stop."] : []),
+    errors: stop.status === 0 ? [] : ["hdc aa force-stop failed."]
+  }), stop.status === 0 && !stillRunning ? 0 : 1);
+}
 
 function runCli(argv = process.argv.slice(2)) {
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === "--help" || cmd === "-h") {
-    console.log("deveco-cli-adapter.js doctor|preflight|create|build|clean|run|device-list|hdc-targets|emulator-list|emulator-start|emulator-stop|log|docs-catalog|docs-search|docs-read|screenshot|dump-layout|click|click-by-layout|swipe|input-text|key-event|unlock|aa-start");
+    console.log("deveco-cli-adapter.js doctor|preflight|create|build|clean|run|device-list|hdc-targets|emulator-list|emulator-start|emulator-stop|log|docs-catalog|docs-search|docs-read|screenshot|dump-layout|click|click-by-layout|swipe|input-text|key-event|unlock|aa-start|aa-stop");
     process.exit(0);
   }
   try {
@@ -1395,6 +1421,7 @@ function runCli(argv = process.argv.slice(2)) {
     else if (cmd === "key-event") cmdKeyEvent(rest);
     else if (cmd === "unlock") cmdUnlock(rest);
     else if (cmd === "aa-start") cmdAaStart(rest);
+    else if (cmd === "aa-stop") cmdAaStop(rest);
     else print(result("failed", { errors: [`unknown command: ${cmd}`] }), 1);
   } catch (e) {
     print(result("failed", { errors: [e.message] }), 1);

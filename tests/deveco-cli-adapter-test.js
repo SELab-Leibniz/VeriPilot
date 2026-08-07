@@ -558,8 +558,73 @@ const tests = [
   testWindowsBatchArgumentsRejectCmdExpansion,
   testPreflightFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails,
   testEmulatorListFallsBackToEmulatorToolWhenDevecoCliEmulatorListFails,
-  testDefaultCliHomesFindUserLocalCommandLineTools
+  testDefaultCliHomesFindUserLocalCommandLineTools,
+  testAaStopTerminatesWithPidEvidence,
+  testAaStopFailureAndMissingBundle
 ];
+
+function writeFakeHdcSdkWithProcessControl(root) {
+  const sdk = path.join(root, "sdk");
+  const hdc = path.join(sdk, "default", "openharmony", "toolchains", "hdc");
+  writeExecutable(hdc, `#!${process.execPath}
+const fs = require("fs");
+let args = process.argv.slice(2);
+if (args[0] === "-t") args = args.slice(2);
+if (args[0] === "shell" && args[1] === "pidof") {
+  const counterFile = process.env.FAKE_PID_COUNTER;
+  const calls = fs.existsSync(counterFile) ? Number(fs.readFileSync(counterFile, "utf8")) : 0;
+  fs.writeFileSync(counterFile, String(calls + 1));
+  if (calls === 0) console.log("1234");
+  process.exit(0);
+}
+if (args[0] === "shell" && args[1] === "aa" && args[2] === "force-stop") {
+  process.exit(process.env.FAKE_FORCE_STOP_FAILS ? 1 : 0);
+}
+process.exit(1);
+`);
+  return { sdk, hdc };
+}
+
+function testAaStopTerminatesWithPidEvidence() {
+  const root = tempDir("vp-deveco-aa-stop");
+  const artifacts = path.join(root, "artifacts");
+  const { sdk } = writeFakeHdcSdkWithProcessControl(root);
+  const counter = path.join(root, "pid-counter");
+  const result = runAdapter("aa-stop", artifacts, sdk, {
+    VERIPILOT_BUNDLE_NAME: "com.example.todolist",
+    FAKE_PID_COUNTER: counter
+  });
+  const out = parseAdapterOutput(result);
+  assert.strictEqual(result.status, 0, JSON.stringify(out));
+  assert.strictEqual(out.status, "ok");
+  assert.strictEqual(out.process.pid_before, "1234");
+  assert.strictEqual(out.process.pid_after, null);
+  const log = fs.readFileSync(path.join(artifacts, "aa-stop.log"), "utf8");
+  assert.ok(/pidof com\.example\.todolist \(before\)/.test(log), "log records before pid probe");
+  assert.ok(/aa force-stop com\.example\.todolist/.test(log), "log records force-stop");
+  assert.ok(/pidof com\.example\.todolist \(after\)/.test(log), "log records after pid probe");
+}
+
+function testAaStopFailureAndMissingBundle() {
+  const root = tempDir("vp-deveco-aa-stop-fail");
+  const artifacts = path.join(root, "artifacts");
+  const { sdk } = writeFakeHdcSdkWithProcessControl(root);
+  const counter = path.join(root, "pid-counter");
+  const failed = runAdapter("aa-stop", artifacts, sdk, {
+    VERIPILOT_BUNDLE_NAME: "com.example.todolist",
+    FAKE_PID_COUNTER: counter,
+    FAKE_FORCE_STOP_FAILS: "1"
+  });
+  assert.strictEqual(failed.status, 1);
+  const failedOut = parseAdapterOutput(failed);
+  assert.ok(failedOut.errors.some(e => /force-stop failed/.test(e)), JSON.stringify(failedOut.errors));
+
+  const blocked = runAdapter("aa-stop", path.join(root, "artifacts2"), sdk, {});
+  assert.strictEqual(blocked.status, 2);
+  const blockedOut = parseAdapterOutput(blocked);
+  assert.strictEqual(blockedOut.status, "blocked");
+  assert.ok(blockedOut.errors.some(e => /VERIPILOT_BUNDLE_NAME/.test(e)));
+}
 
 function testDefaultCliHomesFindUserLocalCommandLineTools() {
   const root = tempDir("vp-deveco-clihome");
