@@ -156,9 +156,53 @@ function testStateRunFlagsBindingDriftAndReapprovalClears() {
   console.log("PASS testStateRunFlagsBindingDriftAndReapprovalClears");
 }
 
+function testTodoDemoEndToEnd() {
+  const dir = tempDir("todo-demo-req");
+  fs.writeFileSync(path.join(dir, "IR.md"),
+    "# ToDoListArkTS-Demo enhancement request\nAdd, complete, and persist todo items in the entry module of the ToDoListArkTS-Demo HarmonyOS app.\n");
+  fs.writeFileSync(path.join(dir, "SR.md"), [
+    "## SR-1 add todo item", "User can add a todo item on the list page.",
+    "## SR-2 complete todo item", "User can mark an item completed.",
+    "## SR-3 todos persist after restart", "Items survive process restart without reinstall.", ""
+  ].join("\n"));
+  fs.writeFileSync(path.join(dir, "PilotPlan.md"), [
+    "# PilotPlan - ToDoListArkTS-Demo", "",
+    "### M1: add and complete",
+    "- 包含 SR: SR-1, SR-2", "- 依赖: 无", "- 优先级: high", "- 验收摘要: add/complete on device", "",
+    "### M2: persistence",
+    "- 包含 SR: SR-3", "- 依赖: M1", "- 优先级: high", "- 验收摘要: restart keeps items", ""
+  ].join("\n"));
+  const derived = run(["lib/pilot-relations.js", "derive", dir, "--write"]);
+  assert.strictEqual(derived.status, 0, derived.stdout + derived.stderr);
+  assert.ok(fs.existsSync(path.join(dir, "relations.json")), "derive must write relations.json");
+
+  assert.strictEqual(approve(dir).status, 0);
+  const approved = JSON.parse(fs.readFileSync(path.join(dir, "pilot-state.json"), "utf8"));
+  assert.strictEqual(approved.plan_approval.schema_version, "veripilot.plan_approval.v2");
+  assert.ok(approved.plan_approval.relations_hash, "relations.json must be bound");
+  writePrd(dir, ["SR-1", "SR-2", "SR-3"]);
+  assert.strictEqual(run(["lib/pilot-check.js", dir, "--state", "--write"]).status, 0);
+
+  const relations = JSON.parse(fs.readFileSync(path.join(dir, "relations.json"), "utf8"));
+  relations.edges.push({
+    from: "M2", to: "SR-1", type: "related_to", strength: "soft",
+    reason: "persistence touches add flow", source: "manual"
+  });
+  fs.writeFileSync(path.join(dir, "relations.json"), JSON.stringify(relations, null, 2));
+  const drifted = run(["lib/pilot-check.js", dir, "--state", "--write"]);
+  assert.strictEqual(drifted.status, 1, `relations drift must block: ${drifted.stdout}`);
+  const driftState = JSON.parse(fs.readFileSync(path.join(dir, "pilot-state.json"), "utf8"));
+  assert.strictEqual(driftState.last_blocker.type, "plan_binding_drift");
+
+  assert.strictEqual(approve(dir).status, 0, "re-approval binds the new relations revision");
+  assert.strictEqual(run(["lib/pilot-check.js", dir, "--state", "--write"]).status, 0);
+  console.log("PASS testTodoDemoEndToEnd");
+}
+
 testComputeBindingHashesAndNulls();
 testApproveWritesV2AndProof();
 testInspectRejectsSrAndRelationsDrift();
 testLegacyV1ApprovalStaysValidButUnverified();
 testStateRunFlagsBindingDriftAndReapprovalClears();
-console.log("plan-binding-test: 5 PASS");
+testTodoDemoEndToEnd();
+console.log("plan-binding-test: 6 PASS");
