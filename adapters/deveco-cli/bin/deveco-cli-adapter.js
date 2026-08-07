@@ -531,7 +531,7 @@ function doctorJson(options = {}) {
       ...(cliUsable && hasCommand("emulator") ? ["emulator-list", "emulator-start", "emulator-stop"] : []),
       ...(cliUsable && hasCommand("log") ? ["log"] : []),
       ...(cliUsable && hasCommand("docs") ? ["docs-catalog", "docs-search", "docs-read"] : []),
-      ...(hasHdc ? ["hdc-targets", "screenshot", "dump-layout", "click", "click-by-layout", "swipe", "input-text", "key-event", "unlock", "aa-start", "aa-stop"] : [])
+      ...(hasHdc ? ["hdc-targets", "install", "screenshot", "dump-layout", "click", "click-by-layout", "swipe", "input-text", "key-event", "unlock", "aa-start", "aa-stop"] : [])
     ],
     warnings: [
       ...(!hasDeveco ? ["devecocli not found; install @deveco/deveco-cli or set DEVECOCLI to devecocli.cmd."] : []),
@@ -1407,6 +1407,27 @@ function cmdAaStart(rest) {
     errors: r.status === 0 ? [] : ["hdc aa-start failed."]
   }), r.status === 0 ? 0 : 1);
 }
+function cmdInstall(rest) {
+  const artifacts = artifactsDirectory(rest);
+  const d = detect();
+  const hapPath = process.env.VERIPILOT_HAP_PATH;
+  if (!hapPath) print(result("blocked", { errors: ["VERIPILOT_HAP_PATH is required for install."] }), 2);
+  let stat = null;
+  try { stat = fs.lstatSync(hapPath); } catch {}
+  if (!stat || !stat.isFile() || stat.isSymbolicLink() || !/\.hap$/i.test(hapPath)) {
+    print(result("blocked", { errors: ["VERIPILOT_HAP_PATH must be an existing regular .hap file."] }), 2);
+  }
+  const fingerprint = fileFingerprint(hapPath);
+  const r = runHdc(d, ["install", "-r", hapPath], { timeoutMs: Number(process.env.VERIPILOT_INSTALL_TIMEOUT_MS || 120000) });
+  const textualFailure = /fail/i.test(`${r.stdout || ""}\n${r.stderr || ""}`);
+  const ok = r.status === 0 && !textualFailure;
+  const logFile = writeLog(artifacts, "install.log", commandLog(`hdc install -r ${hapPath}`, r));
+  print(result(ok ? "ok" : r.status === 0 ? "failed" : hdcResultStatus([r]), {
+    artifacts: [{ type: "verify_output", path: logFile }],
+    installed_hap: { path: hapPath, sha256: fingerprint.sha256 },
+    errors: ok ? [] : ["hdc install failed."]
+  }), ok ? 0 : 1);
+}
 function cmdAaStop(rest) {
   const artifacts = artifactsDirectory(rest);
   const d = detect();
@@ -1437,7 +1458,7 @@ function cmdAaStop(rest) {
 function runCli(argv = process.argv.slice(2)) {
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === "--help" || cmd === "-h") {
-    console.log("deveco-cli-adapter.js doctor|preflight|create|build|clean|run|device-list|hdc-targets|emulator-list|emulator-start|emulator-stop|log|docs-catalog|docs-search|docs-read|screenshot|dump-layout|click|click-by-layout|swipe|input-text|key-event|unlock|aa-start|aa-stop");
+    console.log("deveco-cli-adapter.js doctor|preflight|create|build|clean|run|install|device-list|hdc-targets|emulator-list|emulator-start|emulator-stop|log|docs-catalog|docs-search|docs-read|screenshot|dump-layout|click|click-by-layout|swipe|input-text|key-event|unlock|aa-start|aa-stop");
     process.exit(0);
   }
   try {
@@ -1465,6 +1486,7 @@ function runCli(argv = process.argv.slice(2)) {
     else if (cmd === "input-text") cmdInputText(rest);
     else if (cmd === "key-event") cmdKeyEvent(rest);
     else if (cmd === "unlock") cmdUnlock(rest);
+    else if (cmd === "install") cmdInstall(rest);
     else if (cmd === "aa-start") cmdAaStart(rest);
     else if (cmd === "aa-stop") cmdAaStop(rest);
     else print(result("failed", { errors: [`unknown command: ${cmd}`] }), 1);

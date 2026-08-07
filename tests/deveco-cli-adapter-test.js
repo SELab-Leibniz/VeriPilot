@@ -562,8 +562,74 @@ const tests = [
   testAaStopTerminatesWithPidEvidence,
   testAaStopFailureAndMissingBundle,
   testBuildFallsBackToHvigorwWhenDevecoCliMissing,
-  testBuildBlockedWithoutDevecoCliOrHvigorw
+  testBuildBlockedWithoutDevecoCliOrHvigorw,
+  testInstallExactHapWithHashEvidence,
+  testInstallTextualFailureAndBadPaths
 ];
+
+function writeFakeHdcSdkWithInstall(root) {
+  const sdk = path.join(root, "sdk");
+  const hdc = path.join(sdk, "default", "openharmony", "toolchains", "hdc");
+  writeExecutable(hdc, `#!${process.execPath}
+let args = process.argv.slice(2);
+if (args[0] === "-t") args = args.slice(2);
+if (args[0] === "install" && args[1] === "-r") {
+  if (process.env.FAKE_INSTALL_FAILS) {
+    console.log("[Fail]AppMod finish");
+    process.exit(0);
+  }
+  console.log("install bundle successfully.");
+  process.exit(0);
+}
+process.exit(1);
+`);
+  return { sdk, hdc };
+}
+
+function testInstallExactHapWithHashEvidence() {
+  const root = tempDir("vp-deveco-install");
+  const artifacts = path.join(root, "artifacts");
+  const { sdk } = writeFakeHdcSdkWithInstall(root);
+  const hap = path.join(root, "entry-default-signed.hap");
+  fs.writeFileSync(hap, "HAPDATA");
+  const crypto = require("crypto");
+  const expected = crypto.createHash("sha256").update(fs.readFileSync(hap)).digest("hex");
+  const result = runAdapter("install", artifacts, sdk, { VERIPILOT_HAP_PATH: hap });
+  const out = parseAdapterOutput(result);
+  assert.strictEqual(result.status, 0, JSON.stringify(out));
+  assert.strictEqual(out.status, "ok");
+  assert.strictEqual(out.installed_hap.path, hap);
+  assert.strictEqual(out.installed_hap.sha256, expected);
+  const log = fs.readFileSync(path.join(artifacts, "install.log"), "utf8");
+  assert.ok(/hdc install -r /.test(log), "log records the install command");
+}
+
+function testInstallTextualFailureAndBadPaths() {
+  const root = tempDir("vp-deveco-install-fail");
+  const { sdk } = writeFakeHdcSdkWithInstall(root);
+  const hap = path.join(root, "entry.hap");
+  fs.writeFileSync(hap, "HAPDATA");
+  const textual = runAdapter("install", path.join(root, "a1"), sdk, {
+    VERIPILOT_HAP_PATH: hap, FAKE_INSTALL_FAILS: "1"
+  });
+  assert.strictEqual(textual.status, 1, "exit-0 [Fail] output must be a failure");
+  assert.strictEqual(parseAdapterOutput(textual).status, "failed");
+
+  const missing = runAdapter("install", path.join(root, "a2"), sdk, {
+    VERIPILOT_HAP_PATH: path.join(root, "nope.hap")
+  });
+  assert.strictEqual(missing.status, 2);
+  assert.strictEqual(parseAdapterOutput(missing).status, "blocked");
+
+  const notHap = runAdapter("install", path.join(root, "a3"), sdk, {
+    VERIPILOT_HAP_PATH: __filename
+  });
+  assert.strictEqual(notHap.status, 2);
+
+  const noEnv = runAdapter("install", path.join(root, "a4"), sdk, {});
+  assert.strictEqual(noEnv.status, 2);
+  assert.ok(parseAdapterOutput(noEnv).errors.some(e => /VERIPILOT_HAP_PATH/.test(e)));
+}
 
 function makeCliHomeWithHvigorw(root) {
   const cliHome = path.join(root, "Documents", "command-line-tools");
