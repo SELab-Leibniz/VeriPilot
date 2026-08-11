@@ -13,6 +13,7 @@ const jsTests = [
   "tests/plan-binding-test.js",
   "tests/approval-plan-test.js",
   "tests/loop-preflight-test.js",
+  "tests/gate-consume-test.js",
   "tests/qa-state-integrity-test.js",
   "tests/binary-evidence-test.js",
   "tests/capability-integrity-test.js",
