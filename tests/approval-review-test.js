@@ -130,8 +130,9 @@ function writeContractFixture(reqDir, ids = ["M1", "M2"]) {
     "",
     ...ids.flatMap((id, index) => [
       `## SR-${index + 1}`,
-      "- Selected: arkui",
-      "- References: ArkUI page and state patterns",
+      "- **Selected**: arkui",
+      "- **Confidence**: high — local ArkUI feature with no new capability",
+      "- **References**: ArkUI page and state patterns",
       `- Reason: ${id} is implemented as a local ArkUI feature.`,
       ""
     ])
