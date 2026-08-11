@@ -1,7 +1,7 @@
 # 20260807-todo-clear-completed Workspace
 
 Protocol: veripilot.workspace_readme.v1
-Generated At: 2026-08-07T07:29:49.142Z
+Generated At: 2026-08-11T02:03:21.967Z
 
 This file is the first place to look in a VeriPilot request workspace. It is
 generated from the current workspace state; edit the source artifacts instead
@@ -70,43 +70,43 @@ but users normally do not need to read them first.
 | trace_jsonl | artifacts/capability-calls.jsonl | present |
 | review_notes | artifacts/contract-loop-review-notes.md | present |
 | trace_jsonl | artifacts/evidence-provenance.jsonl | present |
+| trace_jsonl | artifacts/gate-consumptions.jsonl | present |
 | human_confirmation_answers | artifacts/gate-ir-human-confirmation.md | present |
 | human_confirmation_answers | artifacts/gate-plan-human-confirmation.md | present |
+| trace_jsonl | artifacts/gate-results.jsonl | present |
 | state_json | artifacts/granularity-choice.json | present |
 | review_notes | artifacts/ir-generation-loop-review-notes.md | present |
+| artifact_directory | artifacts/journey-runs/ | 3 file(s) |
+| app_screenshot | artifacts/m1-app-screenshot-4b3a8288407a.jpeg | present |
 | app_screenshot | artifacts/m1-app-screenshot-4f76696655c1.jpeg | present |
 | app_screenshot | artifacts/m1-app-screenshot-bb0265a9a021.jpeg | present |
 | app_screenshot | artifacts/m1-app-screenshot-e36883eb15d9.jpeg | present |
 | build_log | artifacts/m1-build-build-6a0728f29717.log | present |
 | build_log | artifacts/m1-build-build-a7352bcead3e.log | present |
+| build_log | artifacts/m1-build-build-c5c69de5179e.log | present |
 | build_log | artifacts/m1-build-build-fa8359e9b33d.log | present |
 | build_log | artifacts/m1-build-clean-306ddb8c3263.log | present |
+| build_log | artifacts/m1-build-clean-548f2c396d07.log | present |
+| hap_artifact | artifacts/m1-hap-entry-default-unsigned-1453086f9211.hap | present |
 | hap_artifact | artifacts/m1-hap-entry-default-unsigned-3a91c1e19225.hap | present |
 | hap_artifact | artifacts/m1-hap-entry-default-unsigned-41dfe477528b.hap | present |
 | hap_artifact | artifacts/m1-hap-entry-default-unsigned-f44946dc90d5.hap | present |
 | stage_task_summary | artifacts/m1-milestone-summary.md | present |
 | test_results | artifacts/m1-test-result.log | present |
+| verify_output | artifacts/m1-verify-output-aa-start-070a00bffbfd.log | present |
 | verify_output | artifacts/m1-verify-output-aa-start-927f0f57d222.log | present |
 | verify_output | artifacts/m1-verify-output-aa-start-b00ab849d646.log | present |
 | verify_output | artifacts/m1-verify-output-aa-start-b48953134af9.log | present |
+| verify_output | artifacts/m1-verify-output-aa-start-cb661a598699.log | present |
 | verify_output | artifacts/m1-verify-output-aa-start-fab06dcf506f.log | present |
+| verify_output | artifacts/m1-verify-output-aa-start-ffa601a3ab02.log | present |
 | verify_output | artifacts/m1-verify-output-aa-stop-0c45a7e67054.log | present |
 | verify_output | artifacts/m1-verify-output-aa-stop-309ddee436e2.log | present |
 | verify_output | artifacts/m1-verify-output-aa-stop-81fc06497c95.log | present |
 | verify_output | artifacts/m1-verify-output-click-by-layout-0c2634354287.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-61a60ac4e52f.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-6d828349f7ae.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-6e0162ccbfaf.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-7b6fead7abe9.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-7fc69bc85289.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-9109c2f9a7dd.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-9b038d5b7b6e.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-d1b0f868065b.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-e68bbf19692e.log | present |
-| verify_output | artifacts/m1-verify-output-click-by-layout-e74d652c37f5.log | present |
-| verify_output | artifacts/m1-verify-output-dump-layout-300f7a3f663c.log | present |
-| verify_output | artifacts/m1-verify-output-dump-layout-630ef7b6e35d.log | present |
-| more | artifacts/ | 30 more item(s) |
+| verify_output | artifacts/m1-verify-output-click-by-layout-0e2a071f1d12.log | present |
+| verify_output | artifacts/m1-verify-output-click-by-layout-1fcddeeaba7a.log | present |
+| more | artifacts/ | 72 more item(s) |
 
 ## Reading Rule
 

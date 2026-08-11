@@ -15,6 +15,7 @@ const jsTests = [
   "tests/loop-preflight-test.js",
   "tests/gate-consume-test.js",
   "tests/artifact-change-class-test.js",
+  "tests/journey-runner-test.js",
   "tests/qa-state-integrity-test.js",
   "tests/binary-evidence-test.js",
   "tests/capability-integrity-test.js",

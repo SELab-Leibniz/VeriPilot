@@ -1,0 +1,62 @@
+{
+  "schema_version": "veripilot.journey.v1",
+  "milestone": "M1",
+  "description": "Clear Completed with live open/done counter: the PRD §7.3 journey J-1..J-4 as an executable contract.",
+  "bundle_name": "com.huawei.todolist",
+  "ability": "EntryAbility",
+  "steps": [
+    { "id": "j1-launch", "action": "aa-start", "note": "cold start into the task list" },
+    {
+      "id": "j1-seed",
+      "action": "dump-layout",
+      "expect": "5 open · 0 done",
+      "expect_absent": "Clear Completed",
+      "ac_refs": ["AC-2.1", "AC-1.3"],
+      "note": "J-1: seeded counter and the control absent from the tree at zero done"
+    },
+    { "id": "j2-toggle-done", "action": "click-by-layout", "target": "Morning Exercise" },
+    {
+      "id": "j2-after-toggle",
+      "action": "dump-layout",
+      "expect": "4 open · 1 done",
+      "ac_refs": ["AC-2.2"],
+      "note": "J-2 forward direction"
+    },
+    { "id": "j2-untoggle", "action": "click-by-layout", "target": "Morning Exercise" },
+    {
+      "id": "j2-after-untoggle",
+      "action": "dump-layout",
+      "expect": "5 open · 0 done",
+      "expect_absent": "Clear Completed",
+      "ac_refs": ["AC-2.2", "AC-1.3"],
+      "note": "J-2 reverse direction: done -> open restores the counter and hides the control"
+    },
+    { "id": "j3-toggle-first", "action": "click-by-layout", "target": "Morning Exercise" },
+    { "id": "j3-toggle-second", "action": "click-by-layout", "target": "Prepare Breakfast" },
+    {
+      "id": "j3-two-done",
+      "action": "dump-layout",
+      "expect": "3 open · 2 done",
+      "ac_refs": ["AC-2.2"],
+      "note": "two completed tasks make the control available"
+    },
+    { "id": "j3-clear", "action": "click-by-layout", "target": "Clear Completed" },
+    {
+      "id": "j3-after-clear",
+      "action": "dump-layout",
+      "expect": "Read a Classic",
+      "expect_absent": "Morning Exercise",
+      "ac_refs": ["AC-1.1"],
+      "note": "J-3: only unfinished tasks remain, in their original order"
+    },
+    {
+      "id": "j4-final-state",
+      "action": "dump-layout",
+      "expect": "3 open · 0 done",
+      "expect_absent": "Clear Completed",
+      "ac_refs": ["AC-1.2", "AC-2.3"],
+      "note": "J-4: counter reflects the clear and the control hides itself"
+    },
+    { "id": "j4-screenshot", "action": "screenshot", "note": "visual record of the final state" }
+  ]
+}

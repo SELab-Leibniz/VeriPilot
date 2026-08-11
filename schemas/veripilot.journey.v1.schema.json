@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.journey.v1.schema.json",
+  "title": "VeriPilot Device Journey Contract",
+  "description": "An ordered, executable device journey for one milestone. Each step names the acceptance criteria it exercises so a run record can bind per-step observations to the acceptance contract instead of leaving the strongest evidence class as prose.",
+  "type": "object",
+  "required": ["schema_version", "milestone", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "veripilot.journey.v1" },
+    "milestone": { "type": "string", "pattern": "^M[1-9][0-9]*$" },
+    "description": { "type": "string" },
+    "bundle_name": { "type": "string", "minLength": 1 },
+    "ability": { "type": "string", "minLength": 1 },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "action"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+          "action": {
+            "type": "string",
+            "enum": ["install", "aa-start", "aa-stop", "click-by-layout", "dump-layout", "screenshot"]
+          },
+          "target": {
+            "type": "string",
+            "description": "Locator text for click-by-layout. A selector locates a control; it is never itself an acceptance assertion."
+          },
+          "expect": {
+            "type": "string",
+            "description": "Text that must be present in the layout after this step."
+          },
+          "expect_absent": {
+            "type": "string",
+            "description": "Text that must NOT be present after this step, for conditionally rendered controls."
+          },
+          "ac_refs": {
+            "type": "array",
+            "description": "Acceptance criteria this step exercises, as they appear in the PRD acceptance checklist.",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}
