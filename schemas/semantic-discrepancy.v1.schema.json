@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/semantic-discrepancy.v1.schema.json",
+  "title": "VeriPilot evidence-routed semantic discrepancy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "discrepancy_id", "claim_ids", "conflict_type", "asserted_by",
+    "evidence_refs", "owner", "status", "resolution"
+  ],
+  "properties": {
+    "discrepancy_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+    "claim_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" }
+    },
+    "conflict_type": { "$ref": "semantic-common.v1.schema.json#/$defs/nonEmptyString" },
+    "asserted_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["component_id", "stage_id"],
+      "properties": {
+        "component_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+        "stage_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" }
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/evidenceReference" }
+    },
+    "owner": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+    "status": { "enum": ["open", "resolved"] },
+    "resolution": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["basis", "rationale"],
+          "properties": {
+            "basis": { "enum": ["authoritative_source", "observed_evidence", "decision"] },
+            "rationale": { "$ref": "semantic-common.v1.schema.json#/$defs/nonEmptyString" },
+            "decision_ref": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+            "evidence_refs": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "semantic-common.v1.schema.json#/$defs/evidenceReference" }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "open" } }, "required": ["status"] },
+      "then": { "properties": { "resolution": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "resolved" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "resolution": {
+            "type": "object",
+            "allOf": [
+              {
+                "if": { "properties": { "basis": { "const": "decision" } }, "required": ["basis"] },
+                "then": {
+                  "required": ["decision_ref"],
+                  "properties": {
+                    "decision_ref": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": { "basis": { "enum": ["authoritative_source", "observed_evidence"] } },
+                  "required": ["basis"]
+                },
+                "then": {
+                  "required": ["evidence_refs"],
+                  "properties": { "evidence_refs": { "minItems": 1 } }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

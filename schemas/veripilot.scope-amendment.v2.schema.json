@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.scope-amendment.v2.schema.json",
+  "title": "VeriPilot additive scope amendment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "schema_revision",
+    "milestone_id",
+    "sequence",
+    "parent_contract_hash",
+    "base_claim_contract_hash",
+    "workflow_contract_revision",
+    "project_manifest",
+    "evidence_manifest",
+    "project_manifest_hash",
+    "evidence_manifest_hash",
+    "project_source_revision",
+    "milestone_evidence_revision",
+    "base_scope",
+    "resulting_scope",
+    "reason_code",
+    "justification",
+    "acceptance_refs",
+    "evidence_refs",
+    "add_target_files",
+    "target_file_evidence",
+    "reachability_proofs",
+    "remove_target_files",
+    "semantic_change",
+    "risk_class",
+    "authorization",
+    "recorded_at",
+    "amendment_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.scope_amendment.v2" },
+    "schema_revision": { "const": 2 },
+    "milestone_id": { "$ref": "#/$defs/milestone" },
+    "sequence": { "$ref": "#/$defs/positiveSafeInteger" },
+    "parent_contract_hash": { "$ref": "#/$defs/taggedHash" },
+    "base_claim_contract_hash": { "$ref": "#/$defs/taggedHash" },
+    "workflow_contract_revision": { "$ref": "veripilot.verification-commit.v3.schema.json#/$defs/workflowRevision" },
+    "project_manifest": { "$ref": "veripilot.project-revision-manifest.v1.schema.json" },
+    "evidence_manifest": { "$ref": "veripilot.evidence-revision-manifest.v1.schema.json" },
+    "project_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "evidence_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "project_source_revision": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/revision" },
+    "milestone_evidence_revision": { "$ref": "veripilot.evidence-revision-manifest.v1.schema.json#/$defs/revision" },
+    "base_scope": { "$ref": "#/$defs/scope" },
+    "resulting_scope": { "$ref": "#/$defs/scope" },
+    "reason_code": { "const": "runtime_reachability_closure" },
+    "justification": { "type": "string", "minLength": 8, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" },
+    "acceptance_refs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/evidenceRef" }
+    },
+    "add_target_files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/runtimeReachabilityPath" }
+    },
+    "target_file_evidence": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/entry" }
+    },
+    "reachability_proofs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/reachabilityProof" }
+    },
+    "remove_target_files": { "type": "array", "maxItems": 0 },
+    "semantic_change": { "const": false },
+    "risk_class": { "const": "reversible_local_wiring" },
+    "authorization": { "$ref": "#/$defs/authorization" },
+    "recorded_at": { "$ref": "#/$defs/timestamp" },
+    "amendment_hash": { "$ref": "#/$defs/taggedHash" }
+  },
+  "$defs": {
+    "rawHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "taggedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+    "milestone": { "type": "string", "pattern": "^M[1-9][0-9]*$" },
+    "positiveSafeInteger": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "runtimeReachabilityPath": {
+      "allOf": [
+        { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/projectPath" },
+        {
+          "pattern": "(?:/[Ee][Tt][Ss]/(?:[Ee][Nn][Tt][Rr][Yy][Aa][Bb][Ii][Ll][Ii][Tt][Yy]|[Aa][Bb][Ii][Ll][Ii][Tt][Yy])/[^/]*[Aa][Bb][Ii][Ll][Ii][Tt][Yy]\\.[Ee][Tt][Ss]|/[Ee][Tt][Ss]/(?:[Rr][Oo][Uu][Tt][Ee][Rr]|[Rr][Oo][Uu][Tt][Ee]|[Rr][Oo][Uu][Tt][Ii][Nn][Gg])/[^/]+\\.[Ee][Tt][Ss]|/[Ee][Tt][Ss]/[Pp][Aa][Gg][Ee][Ss]/[^/]+\\.[Ee][Tt][Ss]|/[Ee][Tt][Ss]/[Cc][Oo][Mm][Pp][Oo][Nn][Ee][Nn][Tt][Ss]/[^/]+\\.[Ee][Tt][Ss]|/[Rr][Ee][Ss][Oo][Uu][Rr][Cc][Ee][Ss]/[^/]+/[Pp][Rr][Oo][Ff][Ii][Ll][Ee]/[Mm][Aa][Ii][Nn]_[Pp][Aa][Gg][Ee][Ss]\\.[Jj][Ss][Oo][Nn])$"
+        }
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modules", "target_files", "scope_hash"],
+      "properties": {
+        "modules": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "target_files": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/projectPath" }
+        },
+        "scope_hash": { "$ref": "#/$defs/taggedHash" }
+      }
+    },
+    "reachabilityProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parser", "relation", "from_file", "to_file", "proof_ref", "normalized_json"],
+      "properties": {
+        "parser": { "const": "veripilot.reachability-proof.v1" },
+        "relation": { "enum": ["host", "import", "registration", "route"] },
+        "from_file": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/entry" },
+        "to_file": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/entry" },
+        "proof_ref": { "$ref": "#/$defs/evidenceRef" },
+        "normalized_json": { "$ref": "#/$defs/normalizedJson" }
+      }
+    },
+    "normalizedJson": { "type": "string", "minLength": 2, "pattern": "^[^\\r\\n]+$" },
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {
+          "allOf": [
+            { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/projectPath" },
+            { "pattern": "^artifacts/" }
+          ]
+        },
+        "sha256": { "$ref": "#/$defs/rawHash" }
+      }
+    },
+    "humanApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parser", "evidence_ref", "normalized_json"],
+      "properties": {
+        "parser": { "const": "veripilot.scope-approval.v1" },
+        "evidence_ref": { "$ref": "#/$defs/evidenceRef" },
+        "normalized_json": { "$ref": "#/$defs/normalizedJson" }
+      }
+    },
+    "authorization": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "result", "reviewer", "policy_version", "approval"],
+          "properties": {
+            "mode": { "const": "auto" },
+            "result": { "const": "auto_authorized" },
+            "reviewer": { "const": "auto-policy" },
+            "policy_version": { "const": "veripilot.scope-amendment-policy.v2" },
+            "approval": { "type": "null" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "result", "reviewer", "policy_version", "approval"],
+          "properties": {
+            "mode": { "const": "human" },
+            "result": { "const": "human_authorized" },
+            "reviewer": { "const": "user" },
+            "policy_version": { "const": "veripilot.scope-amendment-policy.v2" },
+            "approval": { "$ref": "#/$defs/humanApproval" }
+          }
+        }
+      ]
+    }
+  }
+}

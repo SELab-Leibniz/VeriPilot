@@ -1,0 +1,331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.dev/schemas/experimental/veripilot.gate-result.v0.2.schema.json",
+  "title": "Experimental VeriPilot Gate Result v0.2",
+  "$comment": "The schema enforces the portable structure and static outcome rules. gate.js additionally verifies request_digest against the canonical request, dynamic same-subject milestone targets, exact issue/revision-item correlation, and first-seen target unions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request-id",
+    "subject",
+    "attempt-id",
+    "gate-call-id",
+    "request_digest",
+    "result",
+    "metrics"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.gate-result.v0.2" },
+    "request-id": { "$ref": "#/$defs/safeId" },
+    "subject": { "$ref": "#/$defs/subject" },
+    "attempt-id": { "$ref": "#/$defs/safeId" },
+    "gate-call-id": { "$ref": "#/$defs/safeId" },
+    "request_digest": { "$ref": "#/$defs/sha256Digest" },
+    "result": { "enum": ["PASSED", "REVISION_REQUIRED", "BLOCKED"] },
+    "metrics": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/metric" }
+    },
+    "issues": { "$ref": "#/$defs/stringList" },
+    "revision_targets": { "$ref": "#/$defs/stringList" },
+    "revision_items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/revisionItem" }
+    },
+    "blocked_on": { "$ref": "#/$defs/stringList" },
+    "warnings": { "$ref": "#/$defs/stringList" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "subject": { "enum": ["stage-1", "stage-2"] } },
+        "required": ["subject"]
+      },
+      "then": { "properties": { "metrics": { "$ref": "#/$defs/artifactMetricResults" } } }
+    },
+    {
+      "if": {
+        "properties": { "subject": { "pattern": "^milestone:M[1-9][0-9]*$" } },
+        "required": ["subject"]
+      },
+      "then": { "properties": { "metrics": { "$ref": "#/$defs/milestoneMetricResults" } } }
+    },
+    {
+      "if": {
+        "properties": { "subject": { "const": "stage-3-exit" } },
+        "required": ["subject"]
+      },
+      "then": { "properties": { "metrics": { "$ref": "#/$defs/stage3ExitMetricResults" } } }
+    },
+    {
+      "if": {
+        "properties": { "result": { "const": "PASSED" } },
+        "required": ["result"]
+      },
+      "then": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "properties": { "conclusion": { "const": "PASSED" } },
+              "required": ["conclusion"]
+            }
+          },
+          "issues": { "maxItems": 0 },
+          "revision_targets": { "maxItems": 0 },
+          "revision_items": { "maxItems": 0 },
+          "blocked_on": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "result": { "const": "REVISION_REQUIRED" } },
+        "required": ["result"]
+      },
+      "then": {
+        "required": ["issues", "revision_targets"],
+        "properties": {
+          "metrics": {
+            "contains": {
+              "type": "object",
+              "properties": { "conclusion": { "const": "FAILED" } },
+              "required": ["conclusion"]
+            },
+            "not": {
+              "contains": {
+                "type": "object",
+                "properties": { "conclusion": { "const": "BLOCKED" } },
+                "required": ["conclusion"]
+              }
+            }
+          },
+          "issues": { "minItems": 1 },
+          "revision_targets": { "minItems": 1 },
+          "blocked_on": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "result": { "const": "BLOCKED" } },
+        "required": ["result"]
+      },
+      "then": {
+        "required": ["blocked_on"],
+        "properties": {
+          "metrics": {
+            "contains": {
+              "type": "object",
+              "properties": { "conclusion": { "const": "BLOCKED" } },
+              "required": ["conclusion"]
+            },
+            "not": {
+              "contains": {
+                "type": "object",
+                "properties": { "conclusion": { "const": "FAILED" } },
+                "required": ["conclusion"]
+              }
+            }
+          },
+          "issues": { "maxItems": 0 },
+          "revision_targets": { "maxItems": 0 },
+          "revision_items": { "maxItems": 0 },
+          "blocked_on": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject": { "const": "stage-1" },
+          "result": { "const": "REVISION_REQUIRED" }
+        },
+        "required": ["subject", "result"]
+      },
+      "then": {
+        "properties": {
+          "revision_targets": { "items": { "const": "stage-1" } },
+          "revision_items": {
+            "items": {
+              "properties": { "targets": { "items": { "const": "stage-1" } } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject": { "const": "stage-2" },
+          "result": { "const": "REVISION_REQUIRED" }
+        },
+        "required": ["subject", "result"]
+      },
+      "then": {
+        "properties": {
+          "revision_targets": { "items": { "enum": ["stage-1", "stage-2"] } },
+          "revision_items": {
+            "items": {
+              "properties": { "targets": { "items": { "enum": ["stage-1", "stage-2"] } } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject": { "pattern": "^milestone:M[1-9][0-9]*$" },
+          "result": { "const": "REVISION_REQUIRED" }
+        },
+        "required": ["subject", "result"]
+      },
+      "then": {
+        "properties": {
+          "revision_targets": { "items": { "$ref": "#/$defs/stage3RevisionTarget" } },
+          "revision_items": {
+            "items": {
+              "properties": {
+                "targets": { "$ref": "#/$defs/nonMixedStage3Targets" }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject": { "const": "stage-3-exit" },
+          "result": { "const": "REVISION_REQUIRED" }
+        },
+        "required": ["subject", "result"]
+      },
+      "then": {
+        "required": ["revision_items"],
+        "properties": {
+          "revision_targets": { "items": { "$ref": "#/$defs/stage3RevisionTarget" } },
+          "revision_items": {
+            "minItems": 1,
+            "items": {
+              "properties": {
+                "targets": { "$ref": "#/$defs/nonMixedStage3Targets" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "nonEmptyString": { "type": "string", "pattern": "\\S" },
+    "safeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "sha256Digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "subject": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(stage-1|stage-2|stage-3-exit|milestone:M[1-9][0-9]*)$"
+    },
+    "stringList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/nonEmptyString" }
+    },
+    "basis": {
+      "oneOf": [
+        { "$ref": "#/$defs/nonEmptyString" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        }
+      ]
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "conclusion", "basis"],
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "conclusion": { "enum": ["PASSED", "FAILED", "BLOCKED"] },
+        "basis": { "$ref": "#/$defs/basis" }
+      }
+    },
+    "revisionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "issue", "targets"],
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "issue": { "$ref": "#/$defs/nonEmptyString" },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        }
+      }
+    },
+    "stage3RevisionTarget": {
+      "anyOf": [
+        { "const": "planning" },
+        { "type": "string", "pattern": "^milestone:M[1-9][0-9]*$" }
+      ]
+    },
+    "nonMixedStage3Targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/stage3RevisionTarget" },
+      "not": {
+        "allOf": [
+          { "contains": { "const": "planning" } },
+          { "contains": { "type": "string", "pattern": "^milestone:M[1-9][0-9]*$" } }
+        ]
+      }
+    },
+    "artifactMetricResults": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/metric" },
+      "allOf": [
+        { "contains": { "properties": { "name": { "const": "Artifact Completeness" } }, "required": ["name"] } },
+        { "contains": { "properties": { "name": { "const": "Artifact Consistency" } }, "required": ["name"] } },
+        { "contains": { "properties": { "name": { "const": "Constraint Compliance" } }, "required": ["name"] } }
+      ]
+    },
+    "milestoneMetricResults": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/metric" },
+      "allOf": [
+        { "contains": { "properties": { "name": { "const": "Task Completeness" } }, "required": ["name"] } },
+        { "contains": { "properties": { "name": { "const": "Task Compliance" } }, "required": ["name"] } }
+      ]
+    },
+    "stage3ExitMetricResults": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/metric" },
+      "allOf": [
+        { "contains": { "properties": { "name": { "const": "Task Completeness" } }, "required": ["name"] } },
+        { "contains": { "properties": { "name": { "const": "Task Compliance" } }, "required": ["name"] } },
+        { "contains": { "properties": { "name": { "const": "VeriKit Recall" } }, "required": ["name"] } }
+      ]
+    }
+  }
+}

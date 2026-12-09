@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.verification-commit.v3.schema.json",
+  "title": "VeriPilot claim- and revision-bound verification commit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "schema_revision", "milestone_id", "attempt", "acceptance_manifest_hash", "semantic_head",
+    "pilot_plan_hash", "milestone_plan_digest", "project_manifest_hash", "evidence_manifest_hash", "claim_contract",
+    "observation_set", "oracle_verdict_set", "workflow_contract_revision", "project_source_revision",
+    "milestone_evidence_revision", "closure", "workflow_status", "conformance_status", "release_status",
+    "policy", "generated_at", "commit_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.verification_commit.v3" },
+    "schema_revision": { "const": 3 },
+    "milestone_id": { "$ref": "#/$defs/milestone" },
+    "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "acceptance_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "semantic_head": { "$ref": "#/$defs/taggedHash" },
+    "pilot_plan_hash": { "$ref": "#/$defs/rawHash" },
+    "milestone_plan_digest": { "$ref": "#/$defs/rawHash" },
+    "project_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "evidence_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "claim_contract": { "$ref": "#/$defs/claimContract" },
+    "observation_set": { "$ref": "#/$defs/observationSet" },
+    "oracle_verdict_set": { "$ref": "#/$defs/verdictSet" },
+    "workflow_contract_revision": { "$ref": "#/$defs/workflowRevision" },
+    "project_source_revision": { "$ref": "#/$defs/projectRevision" },
+    "milestone_evidence_revision": { "$ref": "#/$defs/evidenceRevision" },
+    "closure": { "$ref": "#/$defs/closure" },
+    "workflow_status": { "const": "completed" },
+    "conformance_status": { "enum": ["full", "partial", "failed"] },
+    "release_status": { "enum": ["ready", "blocked"] },
+    "policy": { "type": "object", "additionalProperties": false, "required": ["p0_auto_waiver", "require_claim_bound_evidence", "require_local_revision_binding"], "properties": { "p0_auto_waiver": { "const": false }, "require_claim_bound_evidence": { "const": true }, "require_local_revision_binding": { "const": true } } },
+    "generated_at": { "$ref": "#/$defs/timestamp" },
+    "commit_hash": { "$ref": "#/$defs/taggedHash" }
+  },
+  "$defs": {
+    "rawHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "taggedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+    "milestone": { "type": "string", "pattern": "^M[1-9][0-9]*$" },
+    "timestamp": { "type": "string", "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "projectPath": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?!\\s)(?!.*(?:/\\s|\\s(?:/|$)))(?!.*[\\u0000-\\u001f\\u007f<>:\"|?*])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\.(?:/|$))(?!.*(?:^|/)[^/]{256})(?!.*(?:^|/)(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])(?:\\.|/|$))[^\\\\/]+(?:/[^\\\\/]+)*$" },
+    "strings": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "pattern": "\\S" } },
+    "ids": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "workflowRevision": { "type": "object", "additionalProperties": false, "required": ["algorithm", "hash", "file_count", "components"], "properties": {
+      "algorithm": { "const": "sha256-workflow-contract-v1" }, "hash": { "$ref": "#/$defs/rawHash" }, "file_count": { "const": 6 },
+      "components": { "type": "object", "additionalProperties": false, "required": ["IR.md", "SR.md", "kit-map.md", "PilotPlan.md", "relations.json", "PRD.md"], "properties": {
+        "IR.md": { "$ref": "#/$defs/rawHash" }, "SR.md": { "$ref": "#/$defs/rawHash" }, "kit-map.md": { "$ref": "#/$defs/rawHash" }, "PilotPlan.md": { "$ref": "#/$defs/rawHash" }, "relations.json": { "$ref": "#/$defs/rawHash" }, "PRD.md": { "$ref": "#/$defs/rawHash" }
+      }
+    } } },
+    "projectRevision": { "type": "object", "additionalProperties": false, "required": ["algorithm", "hash", "file_count"], "properties": { "algorithm": { "const": "sha256-path-content-v1" }, "hash": { "$ref": "#/$defs/rawHash" }, "file_count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 } } },
+    "evidenceRevision": { "type": "object", "additionalProperties": false, "required": ["algorithm", "hash", "entry_count"], "properties": { "algorithm": { "const": "sha256-milestone-evidence-v1" }, "hash": { "$ref": "#/$defs/rawHash" }, "entry_count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 } } },
+    "producer": { "type": "object", "additionalProperties": false, "required": ["id", "role"], "properties": { "id": { "$ref": "#/$defs/id" }, "role": { "$ref": "#/$defs/id" } } },
+    "evidenceRef": { "type": "object", "additionalProperties": false, "required": ["path", "sha256"], "properties": { "path": { "allOf": [{ "$ref": "#/$defs/projectPath" }, { "pattern": "^artifacts/" }] }, "sha256": { "$ref": "#/$defs/rawHash" } } },
+    "obligation": { "type": "object", "additionalProperties": false, "required": ["obligation_id", "kind", "required", "subject_refs"], "properties": { "obligation_id": { "$ref": "#/$defs/id" }, "kind": { "$ref": "#/$defs/id" }, "required": { "type": "boolean" }, "subject_refs": { "$ref": "#/$defs/strings" } } },
+    "waiver": { "type": "object", "additionalProperties": false, "required": ["allow_auto", "allowed_approvers"], "properties": { "allow_auto": { "type": "boolean" }, "allowed_approvers": { "$ref": "#/$defs/ids" } } },
+    "claimSubjects": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "pattern": "\\S" }, "contains": { "$ref": "#/$defs/projectPath" }, "minContains": 1 },
+    "claim": {
+      "type": "object", "additionalProperties": false,
+      "required": ["claim_id", "sr_id", "acceptance_id", "acceptance_goal", "source_claim_ids", "statement", "criticality", "subject_refs", "kit_obligations", "kit_status", "no_kit_reason", "obligations", "waiver_policy"],
+      "properties": {
+        "claim_id": { "$ref": "#/$defs/id" }, "sr_id": { "$ref": "#/$defs/id" }, "acceptance_id": { "$ref": "#/$defs/id" },
+        "acceptance_goal": { "type": "string", "minLength": 3, "pattern": "\\S" }, "source_claim_ids": { "type": "array", "minItems": 1, "maxItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "statement": { "type": "string", "minLength": 3, "pattern": "\\S" }, "criticality": { "enum": ["p0", "p1", "p2", "advisory"] },
+        "subject_refs": { "$ref": "#/$defs/claimSubjects" }, "kit_obligations": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^verikit:[a-z0-9][a-z0-9-]*$" } },
+        "kit_status": { "enum": ["selected", "not_applicable"] }, "no_kit_reason": { "type": ["string", "null"] },
+        "obligations": { "type": "array", "minItems": 1, "uniqueItems": true, "contains": { "type": "object", "required": ["required"], "properties": { "required": { "const": true } } }, "items": { "$ref": "#/$defs/obligation" } },
+        "waiver_policy": { "$ref": "#/$defs/waiver" }
+      },
+      "allOf": [
+        { "if": { "properties": { "criticality": { "const": "p0" } }, "required": ["criticality"] }, "then": { "properties": { "waiver_policy": { "properties": { "allow_auto": { "const": false } } } } } },
+        { "oneOf": [
+          { "properties": { "kit_status": { "const": "selected" }, "kit_obligations": { "minItems": 1 }, "no_kit_reason": { "type": "null" } } },
+          { "properties": { "kit_status": { "const": "not_applicable" }, "kit_obligations": { "maxItems": 0 }, "no_kit_reason": { "type": "string", "minLength": 8, "pattern": "\\S" } } }
+        ] }
+      ]
+    },
+    "nonemptyIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "nonemptyStrings": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "pattern": "\\S" } },
+    "claimContract": { "type": "object", "additionalProperties": false, "required": ["schema_version", "schema_revision", "workflow_contract_revision", "acceptance_manifest", "semantic_head", "milestone_id", "pilot_plan_hash", "milestone_plan_digest", "planned_target_files", "planned_scope_hash", "claims", "contract_hash"], "properties": {
+      "schema_version": { "const": "veripilot.claim_contract.v3" }, "schema_revision": { "const": 3 }, "workflow_contract_revision": { "$ref": "#/$defs/workflowRevision" },
+      "acceptance_manifest": { "$ref": "veripilot.acceptance-manifest.v1.schema.json" }, "semantic_head": { "$ref": "#/$defs/taggedHash" }, "milestone_id": { "$ref": "#/$defs/milestone" },
+      "pilot_plan_hash": { "$ref": "#/$defs/rawHash" }, "milestone_plan_digest": { "$ref": "#/$defs/rawHash" },
+      "planned_target_files": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/projectPath" } }, "planned_scope_hash": { "$ref": "#/$defs/taggedHash" },
+      "claims": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/claim" } }, "contract_hash": { "$ref": "#/$defs/taggedHash" }
+    } },
+    "observation": { "type": "object", "additionalProperties": false, "required": ["observation_id", "claim_id", "sr_id", "obligation_id", "kind", "status", "subject_refs", "evidence_refs", "note"], "properties": {
+      "observation_id": { "$ref": "#/$defs/id" }, "claim_id": { "$ref": "#/$defs/id" }, "sr_id": { "$ref": "#/$defs/id" }, "obligation_id": { "$ref": "#/$defs/id" }, "kind": { "$ref": "#/$defs/id" },
+      "status": { "enum": ["observed", "failed", "inconclusive"] }, "subject_refs": { "$ref": "#/$defs/strings" }, "evidence_refs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceRef" } }, "note": { "type": ["string", "null"] }
+    }, "oneOf": [
+      { "properties": { "status": { "const": "observed" }, "evidence_refs": { "minItems": 1 }, "note": { "oneOf": [{ "type": "null" }, { "type": "string", "minLength": 3, "pattern": "\\S" }] } } },
+      { "properties": { "status": { "enum": ["failed", "inconclusive"] }, "note": { "type": "string", "minLength": 3, "pattern": "\\S" } } }
+    ] },
+    "observationSet": { "type": "object", "additionalProperties": false, "required": ["schema_version", "schema_revision", "milestone_id", "attempt", "claim_contract_hash", "workflow_contract_revision", "project_manifest", "evidence_manifest", "project_source_revision", "milestone_evidence_revision", "producer", "observations", "observation_set_hash"], "properties": {
+      "schema_version": { "const": "veripilot.observation_set.v3" }, "schema_revision": { "const": 3 }, "milestone_id": { "$ref": "#/$defs/milestone" }, "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+      "claim_contract_hash": { "$ref": "#/$defs/taggedHash" }, "workflow_contract_revision": { "$ref": "#/$defs/workflowRevision" }, "project_manifest": { "$ref": "veripilot.project-revision-manifest.v1.schema.json" },
+      "evidence_manifest": { "$ref": "veripilot.evidence-revision-manifest.v1.schema.json" }, "project_source_revision": { "$ref": "#/$defs/projectRevision" }, "milestone_evidence_revision": { "$ref": "#/$defs/evidenceRevision" },
+      "producer": { "$ref": "#/$defs/producer" }, "observations": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/observation" } }, "observation_set_hash": { "$ref": "#/$defs/taggedHash" }
+    } },
+    "obligationResult": { "type": "object", "additionalProperties": false, "required": ["obligation_id", "status"], "properties": { "obligation_id": { "$ref": "#/$defs/id" }, "status": { "enum": ["observed", "failed", "inconclusive"] } } },
+    "verdict": { "type": "object", "additionalProperties": false, "required": ["claim_id", "sr_id", "verdict", "obligation_results", "evidence_refs"], "properties": { "claim_id": { "$ref": "#/$defs/id" }, "sr_id": { "$ref": "#/$defs/id" }, "verdict": { "enum": ["proven", "failed", "inconclusive"] }, "obligation_results": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/obligationResult" } }, "evidence_refs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceRef" } } } },
+    "verdictSet": { "type": "object", "additionalProperties": false, "required": ["schema_version", "schema_revision", "milestone_id", "attempt", "claim_contract_hash", "observation_set_hash", "oracle", "verdicts", "verdict_set_hash"], "properties": {
+      "schema_version": { "const": "veripilot.oracle_verdict_set.v3" }, "schema_revision": { "const": 3 }, "milestone_id": { "$ref": "#/$defs/milestone" }, "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+      "claim_contract_hash": { "$ref": "#/$defs/taggedHash" }, "observation_set_hash": { "$ref": "#/$defs/taggedHash" }, "oracle": { "$ref": "#/$defs/producer" }, "verdicts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/verdict" } }, "verdict_set_hash": { "$ref": "#/$defs/taggedHash" }
+    } },
+    "closure": { "type": "object", "additionalProperties": false, "required": ["total", "proven", "failed", "inconclusive", "p0_open", "conformance_status", "release_status"], "properties": {
+      "total": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }, "proven": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }, "failed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }, "inconclusive": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }, "p0_open": { "$ref": "#/$defs/ids" }, "conformance_status": { "enum": ["full", "partial", "failed"] }, "release_status": { "enum": ["ready", "blocked"] }
+    } }
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/semantic-capsule.v1.schema.json",
+  "title": "VeriPilot portable semantic capsule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "schema_revision", "protocol_version", "protocol_fingerprint",
+    "request_id", "root_origin", "closure_scope", "source_bundle", "claims", "decisions",
+    "discrepancies", "history", "policy", "required_capabilities", "semantic_head"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.semantic_capsule.v1" },
+    "schema_revision": { "const": 1 },
+    "protocol_version": { "const": "1.1.0" },
+    "protocol_fingerprint": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" },
+    "request_id": { "$ref": "semantic-common.v1.schema.json#/$defs/safeId" },
+    "root_origin": { "enum": ["orchestrated", "standalone_bootstrap", "imported"] },
+    "closure_scope": { "enum": ["global", "local", "partial"] },
+    "source_bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "artifacts", "bundle_hash"],
+      "properties": {
+        "schema_version": { "const": "veripilot.source_bundle.v1" },
+        "artifacts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "semantic-common.v1.schema.json#/$defs/sourceArtifact" }
+        },
+        "bundle_hash": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/claim" }
+    },
+    "decisions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/decision" }
+    },
+    "discrepancies": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-discrepancy.v1.schema.json" }
+    },
+    "history": {
+      "type": "array",
+      "items": { "$ref": "semantic-common.v1.schema.json#/$defs/historyEntry" }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "require_explicit_disposition", "forbid_orphan_output_claims",
+        "forbid_silent_authority_change", "release_requires_global_closure"
+      ],
+      "properties": {
+        "require_explicit_disposition": { "const": true },
+        "forbid_orphan_output_claims": { "const": true },
+        "forbid_silent_authority_change": { "const": true },
+        "release_requires_global_closure": { "const": true }
+      }
+    },
+    "required_capabilities": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "semantic-capsule-v1", "semantic-discrepancy-v1",
+          "semantic-transition-v1", "semantic-verification-v1"
+        ]
+      }
+    },
+    "semantic_head": { "$ref": "semantic-common.v1.schema.json#/$defs/taggedSha256" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "closure_scope": { "const": "global" } },
+        "required": ["closure_scope"]
+      },
+      "then": {
+        "properties": { "root_origin": { "const": "orchestrated" } },
+        "required": ["root_origin"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "claims": {
+            "contains": {
+              "properties": {
+                "authority": { "enum": ["captured", "baseline", "authoritative", "decision"] }
+              },
+              "required": ["authority"]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "source_bundle": {
+            "properties": {
+              "artifacts": { "minItems": 1 }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

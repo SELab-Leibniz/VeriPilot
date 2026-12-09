@@ -1,0 +1,1 @@
+{ "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://veripilot.local/schemas/veripilot.observation-set.v3.schema.json", "$ref": "veripilot.verification-commit.v3.schema.json#/$defs/observationSet" }

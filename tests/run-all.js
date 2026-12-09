@@ -19,6 +19,9 @@ const jsTests = [
   "tests/qa-state-integrity-test.js",
   "tests/binary-evidence-test.js",
   "tests/capability-integrity-test.js",
+  "tests/experimental-runtime-contracts-test.js",
+  "tests/semantic-integrity-test.js",
+  "tests/verification-foundation-test.js",
   "tests/admin-lock-adapter-test.js"
 ];
 

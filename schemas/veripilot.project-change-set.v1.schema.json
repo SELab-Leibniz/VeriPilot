@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripilot.local/schemas/veripilot.project-change-set.v1.schema.json",
+  "title": "VeriPilot exhaustive project change set",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "schema_revision",
+    "parser",
+    "base_project_manifest_hash",
+    "base_project_revision",
+    "project_manifest_hash",
+    "project_source_revision",
+    "changes",
+    "change_set_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "veripilot.project_change_set.v1" },
+    "schema_revision": { "const": 1 },
+    "parser": { "const": "veripilot.git-diff.v1" },
+    "base_project_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "base_project_revision": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/revision" },
+    "project_manifest_hash": { "$ref": "#/$defs/taggedHash" },
+    "project_source_revision": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/revision" },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/change" }
+    },
+    "change_set_hash": { "$ref": "#/$defs/taggedHash" }
+  },
+  "$defs": {
+    "rawHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "taggedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "change": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "kind", "base_sha256", "final_sha256"],
+          "properties": {
+            "path": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/projectPath" },
+            "kind": { "const": "added" },
+            "base_sha256": { "type": "null" },
+            "final_sha256": { "$ref": "#/$defs/rawHash" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "kind", "base_sha256", "final_sha256"],
+          "properties": {
+            "path": { "$ref": "veripilot.project-revision-manifest.v1.schema.json#/$defs/projectPath" },
+            "kind": { "const": "modified" },
+            "base_sha256": { "$ref": "#/$defs/rawHash" },
+            "final_sha256": { "$ref": "#/$defs/rawHash" }
+          }
+        }
+      ]
+    }
+  }
+}
